@@ -309,7 +309,7 @@ class _AudioLabState extends State<_AudioLab> {
             DropdownButton<AudioFormat>(
               value: _format,
               items: [
-                for (final format in AudioFormat.values)
+                for (final format in AudioFormat.standard)
                   DropdownMenuItem(
                     value: format,
                     child: Text(format.extension.toUpperCase()),

@@ -1,10 +1,20 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../audio_engine/audio_engine.dart';
 import '../core/l10n/generated/app_localizations.dart';
 import '../core/theme/studio_theme.dart';
 import '../editor/presentation/editor_page.dart';
 import '../export/presentation/export_page.dart';
+import '../library/application/library_controller.dart';
+import '../library/application/library_importer.dart';
+import '../library/data/local_library_importer.dart';
+import '../library/domain/imported_track.dart';
 import '../library/presentation/library_page.dart';
+import '../projects/application/projects_controller.dart';
+import '../projects/data/project_store.dart';
+import '../projects/domain/saved_project.dart';
 import '../projects/presentation/projects_page.dart';
 import '../settings/presentation/settings_page.dart';
 
@@ -26,7 +36,10 @@ enum _Section {
 }
 
 class StudioShell extends StatefulWidget {
-  const StudioShell({super.key});
+  const StudioShell({super.key, this.libraryImporter, this.projectStore});
+
+  final LibraryImporter? libraryImporter;
+  final ProjectStore? projectStore;
 
   @override
   State<StudioShell> createState() => _StudioShellState();
@@ -34,8 +47,30 @@ class StudioShell extends StatefulWidget {
 
 class _StudioShellState extends State<StudioShell> {
   _Section _section = _Section.library;
+  late final _importer =
+      widget.libraryImporter ?? LocalLibraryImporter.mobile();
+  late final _library = LibraryController(_importer);
+  late final _projects = ProjectsController(
+    store: widget.projectStore ?? const ProjectStore(),
+    library: _library,
+    restoreTrack:
+        (_importer is LocalLibraryImporter
+                ? _importer
+                : LocalLibraryImporter.mobile())
+            .restoreTrack,
+  );
 
-  void _select(int index) => setState(() => _section = _Section.values[index]);
+  @override
+  void dispose() {
+    _projects.dispose();
+    _library.dispose();
+    super.dispose();
+  }
+
+  void _select(int index) {
+    setState(() => _section = _Section.values[index]);
+    if (_section == _Section.projects) unawaited(_projects.refresh());
+  }
 
   void _openWorkspace(String title, Widget page) {
     Navigator.of(context).push<void>(
@@ -48,12 +83,55 @@ class _StudioShellState extends State<StudioShell> {
     );
   }
 
+  void _openExport(
+    AppLocalizations strings,
+    ImportedTrack? track, [
+    AudioRange? range,
+  ]) => _openWorkspace(
+    strings.exportTitle,
+    ExportPage(track: track, range: range),
+  );
+
+  void _openEditor(AppLocalizations strings) => _openWorkspace(
+    strings.editorTitle,
+    EditorPage(
+      library: _library,
+      openExport: (track, range) => _openExport(strings, track, range),
+      savedSelection: _projects.selectionFor,
+      saveProject: _saveProject,
+    ),
+  );
+
+  Future<void> _saveProject(ImportedTrack track, AudioRange range) async {
+    final saved = await _projects.save(track, range);
+    if (!mounted) return;
+    final strings = AppLocalizations.of(context);
+    final failure = _projects.failure ?? ProjectFailure.save;
+    final message = saved
+        ? strings.projectSaved
+        : projectFailureText(strings, failure);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _openProject(SavedProject project) async {
+    final opened = await _projects.open(project);
+    if (mounted && opened && _section == _Section.projects) {
+      _openEditor(AppLocalizations.of(context));
+    }
+  }
+
   Widget _page(AppLocalizations strings) => switch (_section) {
     _Section.library => LibraryPage(
-      openEditor: () => _openWorkspace(strings.editorTitle, const EditorPage()),
-      openExport: () => _openWorkspace(strings.exportTitle, const ExportPage()),
+      controller: _library,
+      openEditor: () => _openEditor(strings),
+      openExport: () => _openExport(strings, _library.track),
     ),
-    _Section.projects => const ProjectsPage(),
+    _Section.projects => ProjectsPage(
+      controller: _projects,
+      openProject: _openProject,
+    ),
     _Section.settings => const SettingsPage(),
   };
 

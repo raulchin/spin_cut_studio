@@ -3,16 +3,21 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/theme/studio_theme.dart';
 import '../../core/widgets/studio_page.dart';
+import '../application/library_controller.dart';
+import '../application/library_importer.dart';
+import 'track_panel.dart';
 
 class LibraryPage extends StatelessWidget {
   const LibraryPage({
     super.key,
+    required this.controller,
     required this.openEditor,
     required this.openExport,
   });
 
   final VoidCallback openEditor;
   final VoidCallback openExport;
+  final LibraryController controller;
 
   @override
   Widget build(BuildContext context) {
@@ -36,11 +41,7 @@ class LibraryPage extends StatelessWidget {
             Text(strings.libraryDescription, style: text.bodyLarge),
           ],
         ),
-        StudioPanel(
-          icon: Icons.audio_file_outlined,
-          title: strings.importTitle,
-          description: strings.importDescription,
-        ),
+        ListenableBuilder(listenable: controller, builder: _buildImport),
         Semantics(
           header: true,
           child: Text(strings.workflowHeading, style: text.titleLarge),
@@ -67,6 +68,67 @@ class LibraryPage extends StatelessWidget {
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildImport(BuildContext context, Widget? child) {
+    final strings = AppLocalizations.of(context);
+    final track = controller.track;
+    final error = switch (controller.failure) {
+      LibraryFailure.picker => strings.importPickerError,
+      LibraryFailure.read => strings.importReadError,
+      LibraryFailure.noSpace => strings.importSpaceError,
+      LibraryFailure.invalidAudio => strings.importInvalidError,
+      LibraryFailure.playback => strings.playbackError,
+      null => null,
+    };
+    final importButton = FilledButton.icon(
+      onPressed: controller.importing ? null : controller.importTrack,
+      icon: const Icon(Icons.add),
+      label: Text(track == null ? strings.importAudio : strings.replaceAudio),
+    );
+    return Column(
+      spacing: StudioLayout.medium,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (track == null)
+          StudioPanel(
+            icon: Icons.audio_file_outlined,
+            title: strings.importTitle,
+            description: strings.importDescription,
+            action: importButton,
+          ),
+        if (controller.importing)
+          Semantics(
+            liveRegion: true,
+            child: Column(
+              spacing: StudioLayout.small,
+              children: [
+                const LinearProgressIndicator(),
+                Text(strings.importWorking),
+              ],
+            ),
+          ),
+        if (error != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              error,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        if (track != null) ...[
+          TrackPanel(
+            key: ObjectKey(track),
+            track: track,
+            controller: controller,
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: importButton,
+          ),
+        ],
       ],
     );
   }

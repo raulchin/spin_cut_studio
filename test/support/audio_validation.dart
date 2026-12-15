@@ -17,7 +17,7 @@ Future<void> validateAudio(
 }) async {
   final engine = FfmpegAudio(commands);
   final info = await engine.capabilities();
-  for (final format in AudioFormat.values) {
+  for (final format in AudioFormat.standard) {
     expect(info, contains(format.encoder));
     expect(info, contains(format.muxer));
   }
@@ -46,7 +46,7 @@ Future<void> validateAudio(
     44 + rangeStart * 4,
     44 + rangeEnd * 4,
   );
-  for (final format in AudioFormat.values) {
+  for (final format in AudioFormat.standard) {
     final elapsed = Stopwatch()..start();
     final result = await engine.export(
       input: file,

@@ -11,6 +11,8 @@ abstract final class StudioLayout {
 }
 
 abstract final class StudioTheme {
+  static const timeFontFamily = 'Roboto Mono';
+
   static const _background = Color(0xff090e19);
   static const _panel = Color(0xff151c2c);
   static const _primary = Color(0xff00d9cf);

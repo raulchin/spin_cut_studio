@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spin_cut_studio/app/spin_cut_app.dart';
+import 'package:spin_cut_studio/projects/data/project_store.dart';
+import 'package:spin_cut_studio/projects/domain/saved_project.dart';
 
 void main() {
   testWidgets('Navega por las cinco pantallas en un teléfono', (tester) async {
@@ -12,12 +14,12 @@ void main() {
     expect(find.byType(NavigationRail), findsNothing);
 
     await _tapText(tester, 'Editor de audio');
-    expect(find.text('El editor aún no está disponible'), findsOneWidget);
+    expect(find.text('Importa una pista para ver su onda'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     await _tapText(tester, 'Exportación');
-    expect(find.text('La exportación aún no está disponible'), findsOneWidget);
+    expect(find.text('Importa audio para exportar'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Tu biblioteca de audio'), findsOneWidget);
@@ -78,8 +80,16 @@ Future<void> _mount(WidgetTester tester, Size size) async {
   tester.view.physicalSize = size;
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
-  await tester.pumpWidget(const SpinCutApp());
+  await tester.pumpWidget(const SpinCutApp(projectStore: _EmptyProjects()));
   await tester.pumpAndSettle();
+}
+
+class _EmptyProjects extends ProjectStore {
+  const _EmptyProjects();
+
+  @override
+  Future<ProjectListing> list() async =>
+      (projects: const <RecentProject>[], unreadable: 0);
 }
 
 Future<void> _tapText(WidgetTester tester, String text) async {

@@ -42,11 +42,13 @@ class StudioPanel extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.description,
+    this.action,
   });
 
   final IconData icon;
   final String title;
   final String description;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -76,6 +78,10 @@ class StudioPanel extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+            if (action case final action?) ...[
+              const SizedBox(height: StudioLayout.medium),
+              action,
+            ],
           ],
         ),
       ),

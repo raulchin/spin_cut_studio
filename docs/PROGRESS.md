@@ -1,5 +1,233 @@
 # SpinCut Studio — Progreso
 
+## Fase 06: persistencia e historial de proyectos
+
+- **Guardar proyecto** guarda una copia privada del audio de origen,
+  junto con la selección y la posición de la pista completa. Guardar de
+  nuevo desde la misma pista actualiza el proyecto; no duplica el audio.
+- **Proyectos recientes** ordena por último guardado o reapertura. Un
+  proyecto vuelve al Editor en pausa con sus límites y posición. La forma
+  de onda se reconstruye en el caché de trabajo. Se puede eliminar el
+  proyecto con confirmación sin borrar el original ni las exportaciones.
+- Metadatos JSON versión 1 y audio están en el directorio de soporte de
+  la aplicación, sin rutas absolutas en el manifiesto, dependencias nuevas
+  ni permisos adicionales. El guardado publica la copia al final y una
+  reapertura fallida conserva la pista de trabajo anterior.
+- La copia persistente ocupa espacio adicional; al reabrirla se prepara
+  otra copia de trabajo temporal. Los datos ilegibles o de otra versión
+  se señalan y se conservan. Un cierre forzado durante una escritura
+  puede dejar un borrador oculto sin publicar. El guardado es explícito;
+  zoom, bucle y opciones de exportación no se restauran. Queda pendiente
+  comprobar el flujo en iPhone y el comportamiento con grabaciones
+  grandes en equipos físicos.
+
+Para probar: `flutter run`, importar audio, abrir el Editor, ajustar la
+selección y pulsar **Guardar proyecto**. Cerrar y volver a abrir la app,
+ir a **Proyectos** y tocar la entrada. La fase 07 no se ha iniciado.
+
+### Comprobaciones de fase 06
+
+- `dart format .`: completado. `flutter analyze`: sin incidencias.
+- `flutter test`: **26 pruebas aprobadas**, con FFmpeg de escritorio
+  habilitado. Las nuevas pruebas cubren reapertura, orden por fecha,
+  reemplazo de metadatos, eliminación, limpieza de un guardado fallido y
+  detección de fuentes ausentes y manifiestos no compatibles.
+- `flutter test integration_test/phase06_test.dart -d emulator-5554`:
+  **1 prueba aprobada** en Android 14 x86_64, en modo avión. Tras
+  reconstruir la aplicación y vaciar el caché de prueba, se recuperaron
+  la selección `1237–4863 ms` y la posición `2750 ms` en pausa. Se actualizó
+  el mismo proyecto y se eliminó con confirmación; el WAV original quedó
+  idéntico byte a byte.
+- `flutter build apk --debug --no-pub --target-platform android-x64` compiló
+  el APK de la aplicación. En ese APK, en modo avión, se importó un WAV
+  desde Descargas, se guardó como proyecto, se detuvo el proceso y se reabrió
+  desde Proyectos. Se confirmó la eliminación y se comprobó que el SHA-256
+  del archivo de Descargas permanecía intacto.
+
+## Fase 05: exportación y conversión
+
+- **Exportar selección** en el Editor conserva los límites de la selección;
+  **Biblioteca → Exportación** convierte la pista completa. El nombre,
+  canales, frecuencia y calidad se pueden ajustar antes de generar.
+- Ofrece MP3, WAV, AAC/M4A y FLAC según las capacidades del binario. Añade
+  OGG/Vorbis y Opus si FFmpeg comunica que dispone de sus codificadores y del
+  contenedor Ogg. WAV permite 16 o 24 bits; los valores de frecuencia y
+  calidad se acotan por formato.
+- La codificación indica progreso con el tiempo de salida de FFmpeg.
+  La verificación posterior decodifica el archivo completo y comprueba sus
+  metadatos. Las operaciones informan de cancelación, fallo de escritura
+  y falta de espacio cuando puede identificarse. Cancelar o salir durante
+  el renderizado elimina el parcial.
+- En Android se guarda con el selector de documentos, por bloques. En iOS
+  se guarda en la carpeta local `SpinCut Studio/Exportaciones` de Archivos:
+  `file_picker` 13.6.3 no implementa guardado por flujo en iOS. Se evita
+  sobrescribir archivos existentes. `share_plus` **13.3.1** (BSD-3-Clause)
+  permite compartir mediante el menú del sistema, con anclaje en iPad.
+  La versión se comprobó contra Flutter, iOS, AGP, Gradle y Kotlin del
+  proyecto antes de incorporarla. No se añadieron permisos.
+- Los códecs con pérdida pueden introducir relleno. Un recorte tardío
+  decodifica desde el principio y una salida WAV sigue limitada por RIFF.
+  El guardado requiere espacio adicional en el destino y el menú de
+  compartir puede requerir otra copia en caché. La compilación y el flujo
+  nativo de iOS quedan pendientes de validación en macOS/iPhone.
+
+Para probar: `flutter run`, importar audio, abrir **Exportación** desde
+Biblioteca o **Exportar selección** desde el Editor. Elegir las opciones,
+pulsar **Generar archivo** y luego **Guardar** o **Compartir**. Los proyectos
+locales se documentan en la fase 06.
+
+### Comprobaciones de fase 05
+
+- `dart format .`: completado. `flutter analyze`: sin incidencias.
+- `flutter test`: **23 pruebas aprobadas** con FFmpeg de escritorio
+  habilitado. Las nuevas pruebas cubren detección de codificadores, opciones
+  incompatibles, progreso, guardado y uso compartido mediante un adaptador de
+  pruebas, limpieza al cancelar y un `ENOSPC` simulado.
+- `flutter test integration_test/phase05_test.dart -d emulator-5554`:
+  **2 pruebas aprobadas** en Android 14 x86_64, en modo avión. Se generaron y
+  decodificaron MP3, WAV PCM de 24 bits, AAC/M4A, FLAC, OGG/Vorbis y Opus.
+  Los seis emitieron datos de progreso y conservaron el canal mono solicitado
+  y la frecuencia elegida (44,1 kHz, o 48 kHz para Opus).
+- Se exportó desde el Editor el intervalo `[1237,4863)` ms con el nombre
+  indicado. La salida WAV conservó **174 048 muestras por canal**, idénticas
+  al fragmento del WAV original de 48 kHz; el archivo de entrada quedó
+  intacto byte a byte.
+- `flutter build apk --debug --no-pub --target-platform android-x64` compiló
+  el APK de la aplicación. En ese APK, en modo avión, el flujo completo de
+  Biblioteca convirtió un WAV de 30 s y guardó el MP3 en Descargas con el
+  selector nativo. FFprobe confirmó MP3 estéreo a 48 kHz. Se abrió el menú
+  nativo de compartir y se comprobó que el SHA-256 del WAV no había cambiado.
+
+## Fase 04: selección, marcadores y recorte
+
+- El Editor permite arrastrar los dos marcadores o editar inicio y fin en
+  milisegundos. Valida los límites, resalta el intervalo sobre la onda y
+  muestra la duración de la selección.
+- **Recortar y escuchar** decodifica el intervalo y prepara un WAV privado
+  con la frecuencia y canales de origen. La escucha admite pausa, búsqueda
+  y bucle. **Volver a la pista completa** deja disponibles la edición de
+  límites y el transporte de la pista en su posición anterior.
+- El WAV usa PCM de 16 bits y está sujeto al espacio libre y al límite de
+  RIFF. Para recortar cerca del final de un audio largo, FFmpeg decodifica
+  desde el principio. La preparación es cancelable; se limpia el temporal
+  al salir del Editor o al preparar otra selección.
+- No se añadieron dependencias ni permisos. Queda por verificar la
+  reproducción del WAV en iPhone y medir la latencia acústica del bucle en
+  dispositivos físicos. La precisión contrastada corresponde al PCM
+  recortado, no a una medición de latencia de salida de audio.
+
+Para probar: `flutter run`, importar audio en **Biblioteca**, abrir **Editor
+de audio**, mover los marcadores o usar **Editar tiempos** y pulsar **Recortar
+y escuchar**. La exportación se documenta en la fase 05.
+
+### Comprobaciones de fase 04
+
+- `dart format .`: completado. `flutter analyze`: sin incidencias.
+- `flutter test`: **20 pruebas aprobadas**, con FFmpeg de escritorio
+  habilitado. Las nuevas pruebas cubren los límites de la selección y la
+  limpieza del WAV parcial al cancelar, sin mover el transporte original.
+- `flutter test integration_test/phase04_test.dart -d emulator-5554`:
+  **2 pruebas aprobadas** en Android 14 en modo avión. Se verificaron el
+  arrastre de ambos marcadores, el formulario (incluido un intervalo
+  invertido), el bucle, la pausa y el regreso a la pista completa.
+- El rango `[1237,4863)` ms de la señal estéreo a 48 kHz produjo **174 048
+  muestras por canal**. El WAV coincide muestra por muestra con la sección
+  correspondiente del PCM decodificado de cada entrada probada (WAV, MP3
+  y AAC/M4A). Se verificó que el WAV original seguía idéntico byte a byte.
+- Se repitieron las **2 pruebas de integración de la fase 03**, incluida
+  la navegación por la onda con zoom y pinza. Compiló el APK de depuración
+  con `flutter build apk --debug --no-pub --target-platform android-x64`.
+
+## Fase 03: forma de onda y línea de tiempo
+
+- El Editor abre la pista que está en Biblioteca y dibuja sus canales al
+  producirse los picos. La regla temporal, los botones de zoom, el gesto
+  de pinza, el desplazamiento horizontal y el cursor usan la misma escala.
+  Un toque en la onda busca esa posición usando el reproductor compartido.
+- Se usa FFmpegKit Audio y un isolate de Dart, sin dependencias ni permisos
+  adicionales. Se conserva el caché completo mientras la pista está activa;
+  el Editor lee solo los picos de la ventana visible y no replica en memoria
+  ni el PCM ni el caché completo de la pista.
+- El PCM se guarda temporalmente en partes y se elimina conforme se procesa.
+  El espacio transitorio depende de cuánto se adelante FFmpeg al isolate;
+  en grabaciones de alta frecuencia o con muchos canales un disco lleno
+  puede impedir la generación. Un cierre abrupto puede dejar caché temporal.
+- La posición usa el tiempo informado por el reproductor: los retardos,
+  el relleno y las discontinuidades de algunos contenedores comprimidos
+  requieren verificación por formato. Queda pendiente verificar iOS en
+  macOS y medir rendimiento en dispositivos físicos y audio multicanal.
+
+Para probar: `flutter run`, importar una pista en **Biblioteca**, abrir
+**Editor de audio** y usar los botones de zoom, pellizcar y arrastrar la onda.
+Tocar la onda mueve el cursor; **Reproducir** y **Pausar** actúan sobre la
+misma pista. La selección y el recorte se documentan en la fase 04.
+
+### Comprobaciones de fase 03
+
+- `dart format .`: completado. `flutter analyze`: sin incidencias.
+- `flutter test`: **18 pruebas aprobadas** con FFmpeg de escritorio. Las
+  pruebas nuevas verifican extremos estéreo entre segmentos y niveles,
+  reutilización de caché, cancelación y límites de la ventana temporal.
+- `flutter test integration_test/phase03_test.dart -d emulator-5554`:
+  **2 pruebas aprobadas** en Android 14 x86_64, en modo avión. En el Editor
+  se comprobaron ambos botones de zoom, la pinza, el arrastre y el cursor
+  tras tocar un punto de la onda.
+- En ese emulador, una pista FLAC mono de una hora a 8 kHz dio el primer
+  avance a los **120 ms** y completó el caché en **2,62 s**. El caché ocupó
+  **2,40 MB**; la lectura de vista general a 360 píxeles devolvió **440 picos**
+  y se comprobó el nivel de detalle en el último segundo.
+- `flutter build apk --debug --no-pub --target-platform android-x64`:
+  APK de la aplicación compilado.
+
+## Fase 02: importación y reproducción
+
+- Biblioteca importa con el selector nativo, muestra los metadatos originales
+  y ofrece reproducción, pausa, reinicio y búsqueda. Solo se mantiene una
+  pista de la sesión y su selección sobrevive al cambio de sección.
+- Los adaptadores verificados en la PoC pasan al módulo `audio_engine`; la
+  PoC conserva su entrada. No se incorporaron dependencias ni permisos:
+  se usan `file_picker` 13.6.3, `just_audio` 0.10.6,
+  `ffmpeg_kit_flutter_new_audio` 3.0.0 y `path_provider` 2.1.6.
+- En Android se adopta la copia privada del selector para evitar una segunda
+  copia completa. Las demás entradas se leen por bloques. Se prueban la
+  decodificación inicial y la carga nativa; si esta última falla se intenta
+  un WAV temporal. Los formatos no se aceptan solo por su extensión.
+- Si la selección se cancela o no se puede validar, se conserva la pista
+  anterior. Al retirar o sustituir la pista se liberan sus temporales. Un
+  cierre abrupto puede dejar caché que el sistema puede recuperar.
+- Queda pendiente comprobar el selector de Archivos y AVPlayer en iPhone,
+  así como el comportamiento con proveedores y grabaciones grandes.
+  La validación inicial acotada no detecta necesariamente daños al final
+  de una pista. La copia WAV solo se genera si falla la carga nativa y
+  está limitada por el espacio disponible y los 4 GiB de WAV/RIFF.
+
+Para probar: `flutter run`, abrir **Biblioteca → Importar audio**, elegir
+un audio disponible en el dispositivo y usar **Reproducir**, **Pausar**
+y el control de posición. Para validar el adaptador en un dispositivo:
+`flutter test integration_test/phase02_test.dart -d <dispositivo>`.
+
+### Comprobaciones de fase 02
+
+- `dart format .`: completado. `flutter analyze`: sin incidencias.
+- `flutter test`: **15 pruebas aprobadas**, con FFmpeg de escritorio habilitado.
+  Incluye pruebas de importación por bloques, adopción del caché, disco lleno,
+  sustitución fallida y controles de Biblioteca.
+- `flutter test integration_test/phase02_test.dart -d emulator-5554`:
+  **2 pruebas aprobadas** en Android 14 en modo avión. Se comprobó búsqueda
+  y pausa con el reproductor nativo, rechazo de un WAV truncado y conversión
+  real de OGG/Vorbis a WAV al simular el rechazo de la primera carga nativa.
+- `flutter build apk --debug --no-pub --target-platform android-x64`:
+  APK de la entrada principal compilado.
+- En el emulador Android 14 x86_64, en modo avión, Biblioteca importó un WAV
+  real de 30 s desde Descargas y mostró 48 kHz y dos canales. Se buscó hacia
+  la mitad, se reanudó y se pausó a 00:16. El selector también devolvió un
+  WAV dañado; la app lo rechazó y conservó el anterior pausado en 00:16.
+- El SHA-256 del WAV de Descargas quedó intacto. La única copia de esa pista
+  en el caché de trabajo fue `source.wav`; se verificó que no quedó otra
+  copia con el nombre original en el caché del selector.
+
+La fase 03 se documenta en la sección anterior.
+
 ## Fase 01: diseño, navegación y estructura base
 
 - `lib/main.dart` abre la aplicación con la Biblioteca. Proyectos y Ajustes
@@ -20,8 +248,7 @@
   nativos. El nombre visible en iOS se configuró en `Info.plist`; no se
   compiló iOS desde este entorno Linux.
 - La PoC y el contador se conservan como entradas independientes. Los pasos de
-  distribución y pruebas físicas de fase 00 siguen pendientes. La fase 02
-  no se ha iniciado.
+  distribución y pruebas físicas de fase 00 siguen pendientes.
 
 Para abrir la aplicación: `flutter run`. Para abrir la PoC:
 `flutter run -t lib/phase00/main.dart`. El contador de la plantilla se puede
