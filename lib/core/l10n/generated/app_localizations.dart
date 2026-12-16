@@ -130,7 +130,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryDescription.
   ///
   /// In es, this message translates to:
-  /// **'Un espacio para organizar el audio que quieras editar.'**
+  /// **'Editor y recortador de audio'**
   String get libraryDescription;
 
   /// No description provided for @importTitle.
@@ -192,6 +192,18 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'No se pudo reproducir esta pista.'**
   String get playbackError;
+
+  /// No description provided for @activeTrack.
+  ///
+  /// In es, this message translates to:
+  /// **'Pista activa'**
+  String get activeTrack;
+
+  /// No description provided for @trackDetails.
+  ///
+  /// In es, this message translates to:
+  /// **'Detalles de la pista'**
+  String get trackDetails;
 
   /// No description provided for @removeAudio.
   ///
@@ -307,6 +319,30 @@ abstract class AppLocalizations {
   /// **'Alejar'**
   String get waveformZoomOut;
 
+  /// No description provided for @waveformFit.
+  ///
+  /// In es, this message translates to:
+  /// **'Ajustar a la pista completa'**
+  String get waveformFit;
+
+  /// No description provided for @waveformZoomValue.
+  ///
+  /// In es, this message translates to:
+  /// **'Zoom: {value}'**
+  String waveformZoomValue(String value);
+
+  /// No description provided for @waveformOverview.
+  ///
+  /// In es, this message translates to:
+  /// **'Minimapa de la pista'**
+  String get waveformOverview;
+
+  /// No description provided for @waveformVisibleRange.
+  ///
+  /// In es, this message translates to:
+  /// **'Vista de {start} a {end}'**
+  String waveformVisibleRange(String start, String end);
+
   /// No description provided for @waveformLoading.
   ///
   /// In es, this message translates to:
@@ -324,6 +360,24 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Selección del recorte'**
   String get cutTitle;
+
+  /// No description provided for @cutStart.
+  ///
+  /// In es, this message translates to:
+  /// **'Inicio'**
+  String get cutStart;
+
+  /// No description provided for @cutEnd.
+  ///
+  /// In es, this message translates to:
+  /// **'Fin'**
+  String get cutEnd;
+
+  /// No description provided for @cutDuration.
+  ///
+  /// In es, this message translates to:
+  /// **'Duración del recorte'**
+  String get cutDuration;
 
   /// No description provided for @cutTimes.
   ///
@@ -433,11 +487,119 @@ abstract class AppLocalizations {
   /// **'Volver a la pista completa'**
   String get cutBack;
 
+  /// No description provided for @editorMenu.
+  ///
+  /// In es, this message translates to:
+  /// **'Opciones del editor'**
+  String get editorMenu;
+
+  /// No description provided for @editorFragment.
+  ///
+  /// In es, this message translates to:
+  /// **'Fragmento seleccionado'**
+  String get editorFragment;
+
+  /// No description provided for @editorPreviewShort.
+  ///
+  /// In es, this message translates to:
+  /// **'Fragmento'**
+  String get editorPreviewShort;
+
+  /// No description provided for @editorPlaybackStart.
+  ///
+  /// In es, this message translates to:
+  /// **'Ir al inicio de la selección'**
+  String get editorPlaybackStart;
+
+  /// No description provided for @editorPlaybackEnd.
+  ///
+  /// In es, this message translates to:
+  /// **'Ir al final de la selección'**
+  String get editorPlaybackEnd;
+
+  /// No description provided for @editorTrimTool.
+  ///
+  /// In es, this message translates to:
+  /// **'Recortar'**
+  String get editorTrimTool;
+
+  /// No description provided for @editorSplitTool.
+  ///
+  /// In es, this message translates to:
+  /// **'Dividir'**
+  String get editorSplitTool;
+
+  /// No description provided for @editorRemoveTool.
+  ///
+  /// In es, this message translates to:
+  /// **'Eliminar'**
+  String get editorRemoveTool;
+
+  /// No description provided for @editorFadeInTool.
+  ///
+  /// In es, this message translates to:
+  /// **'Fade In'**
+  String get editorFadeInTool;
+
+  /// No description provided for @editorFadeOutTool.
+  ///
+  /// In es, this message translates to:
+  /// **'Fade Out'**
+  String get editorFadeOutTool;
+
+  /// No description provided for @editorNormalizeTool.
+  ///
+  /// In es, this message translates to:
+  /// **'Normalizar'**
+  String get editorNormalizeTool;
+
+  /// No description provided for @editorTempoTool.
+  ///
+  /// In es, this message translates to:
+  /// **'BPM'**
+  String get editorTempoTool;
+
+  /// No description provided for @editorMixTool.
+  ///
+  /// In es, this message translates to:
+  /// **'Mezclar'**
+  String get editorMixTool;
+
+  /// No description provided for @editorMoreTool.
+  ///
+  /// In es, this message translates to:
+  /// **'Más'**
+  String get editorMoreTool;
+
+  /// No description provided for @editorMoreTools.
+  ///
+  /// In es, this message translates to:
+  /// **'Más herramientas'**
+  String get editorMoreTools;
+
+  /// No description provided for @editorNoSegments.
+  ///
+  /// In es, this message translates to:
+  /// **'Divide la pista para ver sus segmentos aquí.'**
+  String get editorNoSegments;
+
+  /// No description provided for @editorSegments.
+  ///
+  /// In es, this message translates to:
+  /// **'Segmentos'**
+  String get editorSegments;
+
   /// No description provided for @exportTitle.
   ///
   /// In es, this message translates to:
   /// **'Exportación'**
   String get exportTitle;
+
+  /// No description provided for @exportScreenTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Exportar audio'**
+  String get exportScreenTitle;
 
   /// No description provided for @exportLinkDescription.
   ///
@@ -462,6 +624,42 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Pista completa'**
   String get exportWholeTrack;
+
+  /// No description provided for @exportSelectedRange.
+  ///
+  /// In es, this message translates to:
+  /// **'Recorte seleccionado'**
+  String get exportSelectedRange;
+
+  /// No description provided for @exportFormatsLoading.
+  ///
+  /// In es, this message translates to:
+  /// **'Consultando formatos disponibles…'**
+  String get exportFormatsLoading;
+
+  /// No description provided for @exportFormatHelp.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige el formato y la calidad del archivo.'**
+  String get exportFormatHelp;
+
+  /// No description provided for @exportAudioSettings.
+  ///
+  /// In es, this message translates to:
+  /// **'Canales y frecuencia'**
+  String get exportAudioSettings;
+
+  /// No description provided for @exportResultTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Archivo listo'**
+  String get exportResultTitle;
+
+  /// No description provided for @exportPreviousResultTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Último archivo verificado'**
+  String get exportPreviousResultTitle;
 
   /// No description provided for @exportSelection.
   ///
@@ -538,7 +736,7 @@ abstract class AppLocalizations {
   /// No description provided for @exportGenerate.
   ///
   /// In es, this message translates to:
-  /// **'Generar archivo'**
+  /// **'Exportar'**
   String get exportGenerate;
 
   /// No description provided for @exportEncoding.
@@ -733,6 +931,258 @@ abstract class AppLocalizations {
   /// **'No hay espacio suficiente para completar la operación.'**
   String get projectSpaceError;
 
+  /// No description provided for @advancedTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Herramientas avanzadas'**
+  String get advancedTitle;
+
+  /// No description provided for @editFadeIn.
+  ///
+  /// In es, this message translates to:
+  /// **'Fade de entrada'**
+  String get editFadeIn;
+
+  /// No description provided for @editFadeOut.
+  ///
+  /// In es, this message translates to:
+  /// **'Fade de salida'**
+  String get editFadeOut;
+
+  /// No description provided for @editSplit.
+  ///
+  /// In es, this message translates to:
+  /// **'Dividir en el cursor'**
+  String get editSplit;
+
+  /// No description provided for @editRemove.
+  ///
+  /// In es, this message translates to:
+  /// **'Eliminar selección'**
+  String get editRemove;
+
+  /// No description provided for @editNormalize.
+  ///
+  /// In es, this message translates to:
+  /// **'Normalizar pista'**
+  String get editNormalize;
+
+  /// No description provided for @editUndo.
+  ///
+  /// In es, this message translates to:
+  /// **'Deshacer'**
+  String get editUndo;
+
+  /// No description provided for @editRedo.
+  ///
+  /// In es, this message translates to:
+  /// **'Rehacer'**
+  String get editRedo;
+
+  /// No description provided for @editTempo.
+  ///
+  /// In es, this message translates to:
+  /// **'Detectar BPM'**
+  String get editTempo;
+
+  /// No description provided for @editMix.
+  ///
+  /// In es, this message translates to:
+  /// **'Mezclar pistas'**
+  String get editMix;
+
+  /// No description provided for @editProcessing.
+  ///
+  /// In es, this message translates to:
+  /// **'Procesando edición…'**
+  String get editProcessing;
+
+  /// No description provided for @editCancel.
+  ///
+  /// In es, this message translates to:
+  /// **'Cancelar edición'**
+  String get editCancel;
+
+  /// No description provided for @editError.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo aplicar la edición. Comprueba los límites y el archivo.'**
+  String get editError;
+
+  /// No description provided for @editReturnToTrack.
+  ///
+  /// In es, this message translates to:
+  /// **'Vuelve a la pista completa para editar.'**
+  String get editReturnToTrack;
+
+  /// No description provided for @editTempoUnknown.
+  ///
+  /// In es, this message translates to:
+  /// **'No se detectó un tempo fiable. Puedes ajustar la cuadrícula a mano.'**
+  String get editTempoUnknown;
+
+  /// No description provided for @editTempoResult.
+  ///
+  /// In es, this message translates to:
+  /// **'Tempo estimado: {value} BPM'**
+  String editTempoResult(int value);
+
+  /// No description provided for @beatGridTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Cuadrícula rítmica'**
+  String get beatGridTitle;
+
+  /// No description provided for @beatAnalyze.
+  ///
+  /// In es, this message translates to:
+  /// **'Analizar pulsos'**
+  String get beatAnalyze;
+
+  /// No description provided for @beatAnalyzing.
+  ///
+  /// In es, this message translates to:
+  /// **'Analizando pulsos…'**
+  String get beatAnalyzing;
+
+  /// No description provided for @beatCancelAnalysis.
+  ///
+  /// In es, this message translates to:
+  /// **'Cancelar análisis'**
+  String get beatCancelAnalysis;
+
+  /// No description provided for @beatAnalysisFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo analizar el audio. Puedes reintentar o ajustar la cuadrícula a mano.'**
+  String get beatAnalysisFailed;
+
+  /// No description provided for @beatSnapOn.
+  ///
+  /// In es, this message translates to:
+  /// **'Desactivar ajuste al pulso'**
+  String get beatSnapOn;
+
+  /// No description provided for @beatSnapOff.
+  ///
+  /// In es, this message translates to:
+  /// **'Activar ajuste al pulso'**
+  String get beatSnapOff;
+
+  /// No description provided for @beatShowGrid.
+  ///
+  /// In es, this message translates to:
+  /// **'Mostrar cuadrícula'**
+  String get beatShowGrid;
+
+  /// No description provided for @beatResolution.
+  ///
+  /// In es, this message translates to:
+  /// **'Resolución del ajuste'**
+  String get beatResolution;
+
+  /// No description provided for @beatManualBpm.
+  ///
+  /// In es, this message translates to:
+  /// **'BPM manual'**
+  String get beatManualBpm;
+
+  /// No description provided for @beatOrigin.
+  ///
+  /// In es, this message translates to:
+  /// **'Origen de la cuadrícula (ms)'**
+  String get beatOrigin;
+
+  /// No description provided for @beatApplyManual.
+  ///
+  /// In es, this message translates to:
+  /// **'Aplicar cuadrícula manual'**
+  String get beatApplyManual;
+
+  /// No description provided for @beatUseDetected.
+  ///
+  /// In es, this message translates to:
+  /// **'Volver a la detección'**
+  String get beatUseDetected;
+
+  /// No description provided for @beatBpmError.
+  ///
+  /// In es, this message translates to:
+  /// **'Introduce un tempo entre 30 y 300 BPM.'**
+  String get beatBpmError;
+
+  /// No description provided for @beatOriginError.
+  ///
+  /// In es, this message translates to:
+  /// **'Introduce un tiempo en milisegundos dentro de la pista.'**
+  String get beatOriginError;
+
+  /// No description provided for @beatCount.
+  ///
+  /// In es, this message translates to:
+  /// **'{value} beats'**
+  String beatCount(String value);
+
+  /// No description provided for @beatCountUnknown.
+  ///
+  /// In es, this message translates to:
+  /// **'— beats'**
+  String get beatCountUnknown;
+
+  /// No description provided for @beatLoops.
+  ///
+  /// In es, this message translates to:
+  /// **'Crear bucle (beats)'**
+  String get beatLoops;
+
+  /// No description provided for @beatLoopUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'El bucle no cabe o la cuadrícula no es fiable en ese tramo. Prueba otro punto de inicio.'**
+  String get beatLoopUnavailable;
+
+  /// No description provided for @editSegment.
+  ///
+  /// In es, this message translates to:
+  /// **'Segmento {value}'**
+  String editSegment(int value);
+
+  /// No description provided for @mixDescription.
+  ///
+  /// In es, this message translates to:
+  /// **'Añade pistas, ajusta su entrada y nivel, y renderiza una mezcla estéreo.'**
+  String get mixDescription;
+
+  /// No description provided for @mixAddTrack.
+  ///
+  /// In es, this message translates to:
+  /// **'Añadir pista'**
+  String get mixAddTrack;
+
+  /// No description provided for @mixApply.
+  ///
+  /// In es, this message translates to:
+  /// **'Aplicar mezcla'**
+  String get mixApply;
+
+  /// No description provided for @mixOffset.
+  ///
+  /// In es, this message translates to:
+  /// **'Entrada (ms)'**
+  String get mixOffset;
+
+  /// No description provided for @mixInvalidOffset.
+  ///
+  /// In es, this message translates to:
+  /// **'Introduce un tiempo entre 0 y 86 400 000 ms.'**
+  String get mixInvalidOffset;
+
+  /// No description provided for @mixGain.
+  ///
+  /// In es, this message translates to:
+  /// **'Nivel: {value} %'**
+  String mixGain(int value);
+
   /// No description provided for @settingsHeading.
   ///
   /// In es, this message translates to:
@@ -780,6 +1230,18 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Licencias de código abierto'**
   String get licensesTitle;
+
+  /// No description provided for @privacyTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Privacidad'**
+  String get privacyTitle;
+
+  /// No description provided for @privacyDescription.
+  ///
+  /// In es, this message translates to:
+  /// **'SpinCut Studio procesa el audio en tu dispositivo. No requiere cuenta y no envía tus archivos, proyectos ni datos de uso a ChinLabs Group.\n\nLos archivos de trabajo se guardan en la caché y los proyectos permanecen en el almacenamiento privado hasta que los elimines o borres los datos de la app. Las exportaciones se guardan donde elijas; si usas un proveedor en la nube o compartes una exportación, ese destino gestiona su propia copia.'**
+  String get privacyDescription;
 }
 
 class _AppLocalizationsDelegate

@@ -54,14 +54,24 @@ class LocalLibraryImporter implements LibraryImporter {
     return _prepareTrack(document);
   }
 
-  Future<ImportedTrack> restoreTrack(File source, String name) =>
-      _prepareTrack((name: name, path: null, read: source.openRead));
+  Future<ImportedTrack> restoreTrack(File source, String name) => _prepareTrack(
+    (name: name, path: null, read: source.openRead),
+    extensionName: source.uri.pathSegments.last,
+  );
 
-  Future<ImportedTrack> _prepareTrack(AudioDocument document) async {
+  Future<ImportedTrack> _prepareTrack(
+    AudioDocument document, {
+    String? extensionName,
+  }) async {
     final cache = await _cache();
     final directory = await _createDirectory(cache);
     try {
-      final file = await _stage(document, cache, directory);
+      final file = await _stage(
+        document,
+        cache,
+        directory,
+        extensionName ?? document.name,
+      );
       final info = await _inspect(file);
       final (player, usesPlaybackCopy) = await _load(file, directory, info);
       return ImportedTrack(
@@ -111,8 +121,9 @@ class LocalLibraryImporter implements LibraryImporter {
     AudioDocument document,
     Directory cache,
     Directory directory,
+    String extensionName,
   ) async {
-    final extension = RegExp(r'\.[a-zA-Z0-9]{1,8}$').firstMatch(document.name);
+    final extension = RegExp(r'\.[a-zA-Z0-9]{1,8}$').firstMatch(extensionName);
     final target = File('${directory.path}/source${extension?.group(0) ?? ''}');
     if (adoptAndroidCache &&
         document.path != null &&

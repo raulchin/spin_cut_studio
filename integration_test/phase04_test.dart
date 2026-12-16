@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,94 +21,137 @@ const _audio = FfmpegAudio(_commands);
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets(
-    'Arrastra marcadores, edita tiempos, recorta y escucha en bucle',
-    (tester) async {
-      final work = await _workspace();
-      final original = File('${work.path}/original.wav');
-      await writeFixture(original);
-      final originalBytes = await original.readAsBytes();
-      final originalPlayer = JustAudioPreview();
-      final importer = LocalLibraryImporter(
-        pickDocument: () async => (
-          name: 'original.wav',
-          path: original.path,
-          read: original.openRead,
-        ),
-        cacheDirectory: () async => work,
-        audio: _audio,
-        createPlayer: () => originalPlayer,
-      );
-      await tester.pumpWidget(SpinCutApp(libraryImporter: importer));
-      await tester.pumpAndSettle();
-      await _tap(tester, 'Importar audio');
-      await _tap(tester, 'Editor de audio');
-      final timeline = find.byType(WaveformTimeline);
-      WaveformTimeline waveform() => tester.widget<WaveformTimeline>(timeline);
-      expect(waveform().selection.end, const Duration(seconds: 10));
+  testWidgets('Arrastra marcadores, edita tiempos, recorta y escucha en bucle', (
+    tester,
+  ) async {
+    final work = await _workspace();
+    final original = File('${work.path}/original.wav');
+    await writeFixture(original);
+    final originalBytes = await original.readAsBytes();
+    final originalPlayer = JustAudioPreview();
+    final importer = LocalLibraryImporter(
+      pickDocument: () async =>
+          (name: 'original.wav', path: original.path, read: original.openRead),
+      cacheDirectory: () async => work,
+      audio: _audio,
+      createPlayer: () => originalPlayer,
+    );
+    await tester.pumpWidget(SpinCutApp(libraryImporter: importer));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Importar audio');
+    await _tap(tester, 'Editor de audio');
+    final timeline = find.byType(WaveformTimeline);
+    WaveformTimeline waveform() => tester.widget<WaveformTimeline>(timeline);
+    expect(waveform().selection.end, const Duration(seconds: 10));
+    await _checkLargeToolbar(tester);
 
-      await tester.drag(find.byIcon(Icons.first_page), const Offset(50, 0));
-      await tester.pumpAndSettle();
-      expect(waveform().selection.start, greaterThan(Duration.zero));
-      await tester.drag(find.byIcon(Icons.last_page), const Offset(-50, 0));
-      await tester.pumpAndSettle();
-      expect(waveform().selection.end, lessThan(const Duration(seconds: 10)));
+    await tester.drag(find.byIcon(Icons.first_page), const Offset(50, 0));
+    await tester.pumpAndSettle();
+    expect(waveform().selection.start, greaterThan(Duration.zero));
+    await tester.drag(find.byIcon(Icons.last_page), const Offset(-50, 0));
+    await tester.pumpAndSettle();
+    expect(waveform().selection.end, lessThan(const Duration(seconds: 10)));
 
-      await _tap(tester, 'Editar tiempos');
-      final fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(0), '1237');
-      await tester.enterText(fields.at(1), '1000');
-      await _tap(tester, 'Aplicar');
-      expect(
-        find.textContaining('El inicio debe ser anterior'),
-        findsOneWidget,
-      );
-      await tester.enterText(fields.at(1), '4863');
-      await _tap(tester, 'Aplicar');
-      expect(waveform().selection.start, fixtureRange.start);
-      expect(waveform().selection.end, fixtureRange.end);
+    tester.semantics.tap(find.semantics.byLabel('Marcador de inicio'));
+    await tester.pumpAndSettle();
+    expect(find.text('Editar tiempos'), findsOneWidget);
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), '1237');
+    await tester.enterText(fields.at(1), '1000');
+    await _tap(tester, 'Aplicar');
+    expect(find.textContaining('El inicio debe ser anterior'), findsOneWidget);
+    await tester.enterText(fields.at(1), '1240');
+    await _tap(tester, 'Aplicar');
+    final startHandle = find.byIcon(Icons.first_page);
+    final endHandle = find.byIcon(Icons.last_page);
+    expect(
+      tester.getCenter(startHandle).dx,
+      lessThan(tester.getCenter(endHandle).dx),
+    );
+    await tester.drag(endHandle, const Offset(25, 0));
+    await tester.pumpAndSettle();
+    expect(waveform().selection.start, fixtureRange.start);
+    expect(
+      waveform().selection.end,
+      greaterThan(const Duration(milliseconds: 1240)),
+    );
 
-      await originalPlayer.seek(const Duration(seconds: 7));
-      await _tap(tester, 'Recortar y escuchar');
-      expect(find.text('Recorte WAV temporal listo'), findsOneWidget);
-      expect(waveform().player.duration, fixtureRange.end - fixtureRange.start);
-      expect(waveform().positionOffset, fixtureRange.start);
-      final cut = await work
-          .list(recursive: true)
-          .where((file) => file.path.endsWith('/recorte.wav'))
-          .single;
-      final actual = await _decode(
-        File(cut.path),
-        File('${work.path}/recorte.pcm'),
-      );
-      expect(
-        actual,
-        Uint8List.sublistView(
-          originalBytes,
-          44 + rangeStart * 4,
-          44 + rangeEnd * 4,
-        ),
-      );
-      expect(originalPlayer.playback.playing, isFalse);
-      expect(originalPlayer.position, const Duration(seconds: 7));
+    await _tap(tester, 'Fin');
+    await tester.enterText(fields.at(1), '4863');
+    await _tap(tester, 'Aplicar');
+    expect(waveform().selection.start, fixtureRange.start);
+    expect(waveform().selection.end, fixtureRange.end);
 
-      final preview = waveform().player;
-      await _tap(tester, 'Repetir selección en bucle');
-      final end = preview.duration!;
-      await preview.seek(end - const Duration(milliseconds: 140));
-      if (!preview.playback.playing) await _tap(tester, 'Reproducir fragmento');
-      await preview.positions
-          .firstWhere((position) => position < const Duration(seconds: 1))
-          .timeout(const Duration(seconds: 8));
-      await _tap(tester, 'Pausar fragmento');
-      expect(preview.playback.playing, isFalse);
-      await _tap(tester, 'Volver a la pista completa');
-      expect(waveform().player, same(originalPlayer));
-      expect(await original.readAsBytes(), originalBytes);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpAndSettle();
-    },
-  );
+    await _tapTooltip(tester, 'Ir al inicio de la selección');
+    expect(originalPlayer.position, fixtureRange.start);
+    await _tapTooltip(tester, 'Ir al final de la selección');
+    expect(originalPlayer.position, fixtureRange.end);
+    await originalPlayer.seek(const Duration(seconds: 7));
+    await _tapTooltip(tester, 'Repetir selección en bucle');
+    expect(find.byIcon(Icons.repeat_on), findsOneWidget);
+    await tester.ensureVisible(find.text('Recortar'));
+    expect(find.semantics.byLabel('Recortar'), findsNothing);
+    tester.semantics.tap(find.semantics.byLabel('Recortar y escuchar'));
+    await tester.pumpAndSettle();
+    expect(waveform().player.duration, fixtureRange.end - fixtureRange.start);
+    expect(waveform().positionOffset, fixtureRange.start);
+    final preview = waveform().player;
+    final end = preview.duration!;
+    final wrapped = preview.positions
+        .skipWhile(
+          (position) => position < end - const Duration(milliseconds: 650),
+        )
+        .firstWhere((position) => position < const Duration(seconds: 1));
+    final cut = await work
+        .list(recursive: true)
+        .where((file) => file.path.endsWith('/recorte.wav'))
+        .single;
+    final actual = await _decode(
+      File(cut.path),
+      File('${work.path}/recorte.pcm'),
+    );
+    expect(
+      actual,
+      Uint8List.sublistView(
+        originalBytes,
+        44 + rangeStart * 4,
+        44 + rangeEnd * 4,
+      ),
+    );
+    expect(originalPlayer.playback.playing, isFalse);
+    expect(originalPlayer.position, const Duration(seconds: 7));
+
+    expect(preview.playback.playing, isTrue);
+    await wrapped.timeout(
+      const Duration(seconds: 8),
+      onTimeout: () => throw StateError(
+        'El bucle no volvió al inicio: ${preview.position}, ${preview.playback}.',
+      ),
+    );
+    await _tapTooltip(tester, 'Pausar fragmento');
+    expect(preview.playback.playing, isFalse);
+    final slider = find.byType(Slider);
+    await tester.ensureVisible(slider);
+    await tester.tap(slider);
+    await tester.pumpAndSettle();
+    expect(
+      preview.position.inMilliseconds,
+      closeTo(end.inMilliseconds / 2, 80),
+    );
+    await _tapTooltip(tester, 'Ir al inicio de la selección');
+    expect(preview.position, Duration.zero);
+    await _tapTooltip(tester, 'Ir al final de la selección');
+    expect(preview.position, end);
+    final back = find.byTooltip('Volver a la pista completa');
+    await _tapControl(
+      tester,
+      back.evaluate().isEmpty ? find.text('Volver a la pista completa') : back,
+    );
+    expect(waveform().player, same(originalPlayer));
+    expect(await original.readAsBytes(), originalBytes);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
 
   testWidgets(
     'Los recortes WAV desde MP3 y AAC coinciden con el PCM decodificado',
@@ -148,8 +192,47 @@ void main() {
   );
 }
 
-Future<void> _tap(WidgetTester tester, String label) async {
-  final target = find.text(label);
+Future<void> _checkLargeToolbar(WidgetTester tester) async {
+  final ratio = tester.view.devicePixelRatio;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  tester.view.physicalSize = Size(320 * ratio, 600 * ratio);
+  tester.platformDispatcher.textScaleFactorTestValue = 2;
+  await tester.pumpAndSettle();
+  for (final label in [
+    'Recortar',
+    'Dividir',
+    'Eliminar',
+    'Fade In',
+    'Fade Out',
+    'Normalizar',
+    'BPM',
+    'Mezclar',
+    'Más',
+  ]) {
+    final text = find.text(label);
+    await tester.ensureVisible(text);
+    final paragraph = tester.renderObject<RenderParagraph>(text);
+    expect(
+      paragraph.size.width,
+      greaterThanOrEqualTo(paragraph.getMaxIntrinsicWidth(double.infinity) - 1),
+      reason: label,
+    );
+    expect(text.hitTestable(), findsOneWidget);
+  }
+  expect(tester.takeException(), isNull);
+  tester.view.resetPhysicalSize();
+  tester.platformDispatcher.clearTextScaleFactorTestValue();
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tap(WidgetTester tester, String label) =>
+    _tapControl(tester, find.text(label));
+
+Future<void> _tapTooltip(WidgetTester tester, String label) =>
+    _tapControl(tester, find.byTooltip(label));
+
+Future<void> _tapControl(WidgetTester tester, Finder target) async {
   await tester.ensureVisible(target);
   await tester.tap(target);
   await tester.pumpAndSettle();

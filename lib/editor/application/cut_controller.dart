@@ -68,7 +68,12 @@ class CutController extends ChangeNotifier {
     _notify();
   }
 
-  bool setRange(Duration start, Duration end) {
+  bool setRange(Duration start, Duration end) => _setRange(start, end);
+
+  bool setBeatLoop(AudioRange range) =>
+      _setRange(range.start, range.end, enableLoop: true);
+
+  bool _setRange(Duration start, Duration end, {bool enableLoop = false}) {
     if (_closed || !editable) return false;
     final candidate = AudioRange(start, end);
     try {
@@ -76,45 +81,41 @@ class CutController extends ChangeNotifier {
     } on FormatException {
       return false;
     }
-    if (start == _range.start && end == _range.end) return true;
+    final sameRange = start == _range.start && end == _range.end;
+    if (sameRange && (!enableLoop || _loop)) return true;
+    if (enableLoop) _loop = true;
     _range = candidate;
     _failed = false;
     _notify();
     return true;
   }
 
-  void moveMarker({required bool start, required Duration position}) {
+  void moveMarker({
+    required bool start,
+    required Duration position,
+    Duration? Function(Duration time, Duration minimum, Duration maximum)? snap,
+  }) {
     final step = Duration(
       microseconds: math.max(
         1000,
         (Duration.microsecondsPerSecond / _source.sampleRate).ceil(),
       ),
     );
-    final snapped = Duration(
-      milliseconds: (position.inMicroseconds / 1000).round(),
+    final lower = start ? Duration.zero : _range.start + step;
+    final upper = start ? _range.end - step : maximum;
+    if (lower > upper) return;
+    final adjusted = snap?.call(position, lower, upper);
+    if (adjusted == (start ? _range.start : _range.end)) return;
+    final snapped =
+        adjusted ??
+        Duration(milliseconds: (position.inMicroseconds / 1000).round());
+    final bounded = Duration(
+      microseconds: snapped.inMicroseconds.clamp(
+        lower.inMicroseconds,
+        upper.inMicroseconds,
+      ),
     );
-    if (start) {
-      final upper = _range.end - step;
-      if (upper.isNegative) return;
-      setRange(
-        Duration(
-          microseconds: snapped.inMicroseconds.clamp(0, upper.inMicroseconds),
-        ),
-        _range.end,
-      );
-    } else {
-      final lower = _range.start + step;
-      if (lower > maximum) return;
-      setRange(
-        _range.start,
-        Duration(
-          microseconds: snapped.inMicroseconds.clamp(
-            lower.inMicroseconds,
-            maximum.inMicroseconds,
-          ),
-        ),
-      );
-    }
+    setRange(start ? bounded : _range.start, start ? _range.end : bounded);
   }
 
   Future<void> listen() => _run(() async {

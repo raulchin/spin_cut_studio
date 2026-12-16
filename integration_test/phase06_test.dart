@@ -52,7 +52,7 @@ void main() {
       final waveform = find.byType(WaveformTimeline);
       const position = Duration(milliseconds: 2750);
       await tester.widget<WaveformTimeline>(waveform).player.seek(position);
-      await _tap(tester, find.text('Guardar proyecto'));
+      await _save(tester);
       expect(find.text('Proyecto guardado.'), findsOneWidget);
       final entry = (await store.list()).projects.single;
       expect(entry.project.range.start, fixtureRange.start);
@@ -74,7 +74,7 @@ void main() {
       expect(reopened.player.playback.playing, isFalse);
 
       await _times(tester, '2000', '4000');
-      await _tap(tester, find.text('Guardar proyecto'));
+      await _save(tester);
       final updated = (await store.list()).projects.single.project;
       expect(updated.id, entry.project.id);
       expect(updated.range.start, const Duration(seconds: 2));
@@ -97,11 +97,15 @@ void main() {
 }
 
 Future<void> _times(WidgetTester tester, String start, String end) async {
-  await _tap(tester, find.text('Editar tiempos'));
+  await _tap(tester, find.text('Inicio'));
   final fields = find.byType(TextFormField);
   await tester.enterText(fields.first, start);
   await tester.enterText(fields.last, end);
   await _tap(tester, find.text('Aplicar'));
+}
+
+Future<void> _save(WidgetTester tester) async {
+  await _tap(tester, find.byTooltip('Guardar proyecto'));
 }
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {

@@ -79,29 +79,22 @@ class _PeakWriter {
     try {
       // La unidad de lectura contiene marcos completos aunque el segmento no sea
       // múltiplo del tamaño de un pico.
-      var pending = Uint8List(0);
+      final buffer = Uint8List(bytesPerFrame * 4096);
+      final data = ByteData.sublistView(buffer);
+      var pending = 0;
       while (true) {
-        final chunk = file.readSync(bytesPerFrame * 4096);
-        if (chunk.isEmpty) break;
-        final data = ByteData.sublistView(
-          pending.isEmpty
-              ? chunk
-              : (BytesBuilder()
-                      ..add(pending)
-                      ..add(chunk))
-                    .takeBytes(),
-        );
-        final end = data.lengthInBytes - data.lengthInBytes % bytesPerFrame;
+        final count = file.readIntoSync(buffer, pending);
+        if (count == 0) break;
+        final available = pending + count;
+        final end = available - available % bytesPerFrame;
         for (var offset = 0; offset < end; offset += bytesPerFrame) {
           _addFrame(data, offset);
           frames++;
         }
-        pending = data.buffer.asUint8List(
-          data.offsetInBytes + end,
-          data.lengthInBytes - end,
-        );
+        pending = available - end;
+        buffer.setRange(0, pending, buffer, end);
       }
-      if (pending.isNotEmpty) {
+      if (pending != 0) {
         throw const FormatException('Marco PCM incompleto.');
       }
       return frames;

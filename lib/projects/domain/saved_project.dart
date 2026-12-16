@@ -7,6 +7,8 @@ class SavedProject {
     required this.range,
     required this.position,
     required this.recentAt,
+    this.splits = const [],
+    this.rendered,
   });
 
   final String id;
@@ -14,17 +16,24 @@ class SavedProject {
   final AudioRange range;
   final Duration position;
   final DateTime recentAt;
+  final List<Duration> splits;
+  final String? rendered;
 
   SavedProject withActivity(
     DateTime at, {
     AudioRange? range,
     Duration? position,
+    List<Duration>? splits,
+    String? rendered,
+    bool clearRendered = false,
   }) => SavedProject(
     id: id,
     name: name,
     range: range ?? this.range,
     position: position ?? this.position,
     recentAt: at,
+    splits: splits ?? this.splits,
+    rendered: clearRendered ? null : rendered ?? this.rendered,
   );
 }
 

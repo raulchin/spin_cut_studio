@@ -28,8 +28,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get libraryHeading => 'Tu biblioteca de audio';
 
   @override
-  String get libraryDescription =>
-      'Un espacio para organizar el audio que quieras editar.';
+  String get libraryDescription => 'Editor y recortador de audio';
 
   @override
   String get importTitle => 'Importación de audio';
@@ -64,6 +63,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get playbackError => 'No se pudo reproducir esta pista.';
+
+  @override
+  String get activeTrack => 'Pista activa';
+
+  @override
+  String get trackDetails => 'Detalles de la pista';
 
   @override
   String get removeAudio => 'Quitar pista';
@@ -126,6 +131,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get waveformZoomOut => 'Alejar';
 
   @override
+  String get waveformFit => 'Ajustar a la pista completa';
+
+  @override
+  String waveformZoomValue(String value) {
+    return 'Zoom: $value';
+  }
+
+  @override
+  String get waveformOverview => 'Minimapa de la pista';
+
+  @override
+  String waveformVisibleRange(String start, String end) {
+    return 'Vista de $start a $end';
+  }
+
+  @override
   String get waveformLoading => 'Generando la forma de onda…';
 
   @override
@@ -134,6 +155,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get cutTitle => 'Selección del recorte';
+
+  @override
+  String get cutStart => 'Inicio';
+
+  @override
+  String get cutEnd => 'Fin';
+
+  @override
+  String get cutDuration => 'Duración del recorte';
 
   @override
   String cutTimes(String start, String end, String length) {
@@ -196,7 +226,61 @@ class AppLocalizationsEs extends AppLocalizations {
   String get cutBack => 'Volver a la pista completa';
 
   @override
+  String get editorMenu => 'Opciones del editor';
+
+  @override
+  String get editorFragment => 'Fragmento seleccionado';
+
+  @override
+  String get editorPreviewShort => 'Fragmento';
+
+  @override
+  String get editorPlaybackStart => 'Ir al inicio de la selección';
+
+  @override
+  String get editorPlaybackEnd => 'Ir al final de la selección';
+
+  @override
+  String get editorTrimTool => 'Recortar';
+
+  @override
+  String get editorSplitTool => 'Dividir';
+
+  @override
+  String get editorRemoveTool => 'Eliminar';
+
+  @override
+  String get editorFadeInTool => 'Fade In';
+
+  @override
+  String get editorFadeOutTool => 'Fade Out';
+
+  @override
+  String get editorNormalizeTool => 'Normalizar';
+
+  @override
+  String get editorTempoTool => 'BPM';
+
+  @override
+  String get editorMixTool => 'Mezclar';
+
+  @override
+  String get editorMoreTool => 'Más';
+
+  @override
+  String get editorMoreTools => 'Más herramientas';
+
+  @override
+  String get editorNoSegments => 'Divide la pista para ver sus segmentos aquí.';
+
+  @override
+  String get editorSegments => 'Segmentos';
+
+  @override
   String get exportTitle => 'Exportación';
+
+  @override
+  String get exportScreenTitle => 'Exportar audio';
 
   @override
   String get exportLinkDescription =>
@@ -211,6 +295,24 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get exportWholeTrack => 'Pista completa';
+
+  @override
+  String get exportSelectedRange => 'Recorte seleccionado';
+
+  @override
+  String get exportFormatsLoading => 'Consultando formatos disponibles…';
+
+  @override
+  String get exportFormatHelp => 'Elige el formato y la calidad del archivo.';
+
+  @override
+  String get exportAudioSettings => 'Canales y frecuencia';
+
+  @override
+  String get exportResultTitle => 'Archivo listo';
+
+  @override
+  String get exportPreviousResultTitle => 'Último archivo verificado';
 
   @override
   String get exportSelection => 'Exportar selección';
@@ -269,7 +371,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get exportGenerate => 'Generar archivo';
+  String get exportGenerate => 'Exportar';
 
   @override
   String get exportEncoding => 'Procesando audio…';
@@ -388,6 +490,146 @@ class AppLocalizationsEs extends AppLocalizations {
       'No hay espacio suficiente para completar la operación.';
 
   @override
+  String get advancedTitle => 'Herramientas avanzadas';
+
+  @override
+  String get editFadeIn => 'Fade de entrada';
+
+  @override
+  String get editFadeOut => 'Fade de salida';
+
+  @override
+  String get editSplit => 'Dividir en el cursor';
+
+  @override
+  String get editRemove => 'Eliminar selección';
+
+  @override
+  String get editNormalize => 'Normalizar pista';
+
+  @override
+  String get editUndo => 'Deshacer';
+
+  @override
+  String get editRedo => 'Rehacer';
+
+  @override
+  String get editTempo => 'Detectar BPM';
+
+  @override
+  String get editMix => 'Mezclar pistas';
+
+  @override
+  String get editProcessing => 'Procesando edición…';
+
+  @override
+  String get editCancel => 'Cancelar edición';
+
+  @override
+  String get editError =>
+      'No se pudo aplicar la edición. Comprueba los límites y el archivo.';
+
+  @override
+  String get editReturnToTrack => 'Vuelve a la pista completa para editar.';
+
+  @override
+  String get editTempoUnknown =>
+      'No se detectó un tempo fiable. Puedes ajustar la cuadrícula a mano.';
+
+  @override
+  String editTempoResult(int value) {
+    return 'Tempo estimado: $value BPM';
+  }
+
+  @override
+  String get beatGridTitle => 'Cuadrícula rítmica';
+
+  @override
+  String get beatAnalyze => 'Analizar pulsos';
+
+  @override
+  String get beatAnalyzing => 'Analizando pulsos…';
+
+  @override
+  String get beatCancelAnalysis => 'Cancelar análisis';
+
+  @override
+  String get beatAnalysisFailed =>
+      'No se pudo analizar el audio. Puedes reintentar o ajustar la cuadrícula a mano.';
+
+  @override
+  String get beatSnapOn => 'Desactivar ajuste al pulso';
+
+  @override
+  String get beatSnapOff => 'Activar ajuste al pulso';
+
+  @override
+  String get beatShowGrid => 'Mostrar cuadrícula';
+
+  @override
+  String get beatResolution => 'Resolución del ajuste';
+
+  @override
+  String get beatManualBpm => 'BPM manual';
+
+  @override
+  String get beatOrigin => 'Origen de la cuadrícula (ms)';
+
+  @override
+  String get beatApplyManual => 'Aplicar cuadrícula manual';
+
+  @override
+  String get beatUseDetected => 'Volver a la detección';
+
+  @override
+  String get beatBpmError => 'Introduce un tempo entre 30 y 300 BPM.';
+
+  @override
+  String get beatOriginError =>
+      'Introduce un tiempo en milisegundos dentro de la pista.';
+
+  @override
+  String beatCount(String value) {
+    return '$value beats';
+  }
+
+  @override
+  String get beatCountUnknown => '— beats';
+
+  @override
+  String get beatLoops => 'Crear bucle (beats)';
+
+  @override
+  String get beatLoopUnavailable =>
+      'El bucle no cabe o la cuadrícula no es fiable en ese tramo. Prueba otro punto de inicio.';
+
+  @override
+  String editSegment(int value) {
+    return 'Segmento $value';
+  }
+
+  @override
+  String get mixDescription =>
+      'Añade pistas, ajusta su entrada y nivel, y renderiza una mezcla estéreo.';
+
+  @override
+  String get mixAddTrack => 'Añadir pista';
+
+  @override
+  String get mixApply => 'Aplicar mezcla';
+
+  @override
+  String get mixOffset => 'Entrada (ms)';
+
+  @override
+  String get mixInvalidOffset => 'Introduce un tiempo entre 0 y 86 400 000 ms.';
+
+  @override
+  String mixGain(int value) {
+    return 'Nivel: $value %';
+  }
+
+  @override
   String get settingsHeading => 'Preferencias y aplicación';
 
   @override
@@ -411,4 +653,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get licensesTitle => 'Licencias de código abierto';
+
+  @override
+  String get privacyTitle => 'Privacidad';
+
+  @override
+  String get privacyDescription =>
+      'SpinCut Studio procesa el audio en tu dispositivo. No requiere cuenta y no envía tus archivos, proyectos ni datos de uso a ChinLabs Group.\n\nLos archivos de trabajo se guardan en la caché y los proyectos permanecen en el almacenamiento privado hasta que los elimines o borres los datos de la app. Las exportaciones se guardan donde elijas; si usas un proveedor en la nube o compartes una exportación, ese destino gestiona su propia copia.';
 }

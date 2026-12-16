@@ -1,5 +1,76 @@
 # Arquitectura
 
+## Mantenimiento: cuadrícula rítmica
+
+- `BeatAnalysisService` usa la decodificación mono PCM de `AdvancedAudio`.
+  El análisis lee bloques en un isolate cancelable; combina flujo espectral
+  por bandas y ataques, reutiliza la autocorrelación en ventanas locales y
+  elige una secuencia de pulsos penalizando cambios de intervalo. Los acentos
+  repetidos con una fase estable pueden señalar compases de tres o cuatro.
+  El PCM se guarda en un temporal durante el análisis (57,6 MB por hora);
+  se lee por bloques y se retira al finalizar o cancelar.
+- Una caché lateral versionada y publicada mediante renombrado identifica la
+  fuente por tamaño y fecha dentro del directorio privado de cada revisión.
+  Conserva pulsos, confianza, enlaces e inicios de compás. Los tramos sin
+  enlace fiable no se rellenan con una cuadrícula de tempo constante.
+- `BeatGrid` comparte el mapa temporal entre el pintado, Snap y el recuento.
+  `CutController` mantiene un solo `AudioRange` para reproducción, bucles y
+  exportación. Las correcciones manuales viven en el editor de la revisión;
+  el resultado automático se vuelve a cargar mientras su caché exista.
+
+## Mantenimiento: editor horizontal
+
+- Un observador del navegador solicita orientación horizontal solo para la
+  página del Editor. Los diálogos no cambian la preferencia. Al abrir una
+  página distinta o salir se devuelve el control al sistema; al regresar
+  desde Exportación se reutiliza la sesión y se solicita horizontal de nuevo.
+- `EditorWorkspace` se adapta al espacio disponible, incluidos los recortes
+  de pantalla, sin sustituir los controladores de selección e historial.
+  Las acciones de transporte convierten los límites de pista a posición local
+  al escuchar un fragmento.
+- El minimapa lee picos de baja resolución de una caché completa y modifica
+  la misma ventana temporal que los gestos y botones de zoom. La forma de
+  onda del minimapa y el borde que representa la ventana se repintan por
+  separado. No se añade otra extracción.
+
+## Mantenimiento: exportación visual
+
+- `ExportPage` separa el resumen, la selección de formato y los estados de
+  entrega. El formulario se alimenta de los mismos `EncodingOptions` y
+  `ExportController`: ni los códecs detectados ni el destino se resuelven en
+  los widgets. Cuando hay ancho suficiente, el resumen y el formulario se
+  sitúan lado a lado sin sustituir el estado del formulario.
+- Al abrir Exportación desde el Editor se puede pasar la referencia a la
+  caché de onda completa. La miniatura lee un tramo de picos a baja
+  resolución; si esa caché no está disponible, el resumen conserva el
+  nombre y los tiempos. La pantalla no solicita otra decodificación.
+
+## Mantenimiento: editor visual
+
+- El editor conserva una sola instancia de la línea de tiempo al pasar de
+  una a dos columnas. La ventana, la selección y la reproducción mantienen
+  sus dueños actuales. El pintor usa los mismos picos por canal y distingue
+  la selección por color; el cursor sigue repintándose de forma aislada.
+- Los tiradores se separan visualmente si sus áreas táctiles se solapan;
+  las líneas y los cálculos de audio siguen anclados al tiempo exacto.
+  Tocar o activar un tirador abre el diálogo de tiempos que usan las
+  tarjetas de inicio y fin. El transporte muestra el reloj del
+  reproductor activo y traduce la posición relativa del fragmento al
+  tiempo absoluto de la pista para la búsqueda. La barra invoca las
+  operaciones existentes de edición.
+
+## Mantenimiento: base visual y Biblioteca
+
+- `StudioTheme` define el degradado de marca y los indicadores de navegación.
+  `StudioPrimaryAction` lo aplica sobre un botón Material y `StudioPage`
+  ofrece una distribución compacta que Biblioteca utiliza sin alterar el
+  espaciado de las demás páginas.
+- Biblioteca presenta la pista actual en `TrackPanel`. Los detalles técnicos
+  quedan en un desplegable y las posiciones del reproductor solo actualizan
+  el transporte. En una ventana amplia, los accesos a Editor y Exportación
+  pueden mostrarse lado a lado. Se reutilizan el controlador, el selector
+  nativo y las rutas existentes.
+
 ## Fase 00: prueba de concepto
 
 La prueba se ejecuta con `lib/phase00/main.dart`. Es una pantalla de laboratorio
@@ -162,3 +233,57 @@ condiciones de aceptación en [PROGRESS.md](PROGRESS.md).
   procede de él, o si esa pista ya se guardó durante la sesión. Eliminar
   un proyecto confirmado retira su copia persistente, sin tocar el origen,
   las exportaciones del usuario ni una pista de trabajo que siga abierta.
+
+## Fase 07: edición avanzada
+
+- `AdvancedAudio` usa los protocolos y formatos locales de `FfmpegAudio`.
+  Aplica fades sobre la selección en muestras, concatena los tramos
+  restantes al eliminar y mide el pico antes de normalizar a −1 dBFS.
+  Los renders son WAV PCM de 24 bits; se cargan en un reproductor antes de
+  publicar la versión. Onda, escucha del recorte y exportación leen la
+  versión activa del Editor.
+- `EditHistory` conserva las divisiones y hasta ocho pasos de deshacer.
+  Las versiones se guardan en caché; solo se mantiene abierto el
+  reproductor activo, además del de Biblioteca. Deshacer y rehacer vuelven
+  a cargar el archivo cuando cambia la versión y descartan la rama de
+  rehacer al tomar una nueva decisión de edición.
+- El análisis de BPM decodifica hasta 90 segundos a mono y estima el
+  período de los ataques en un isolate. La mezcla permite importar hasta
+  siete pistas adicionales con desplazamiento y ganancia propios,
+  remuestrea a la frecuencia de la base y aplica margen de pico antes de
+  renderizar una pista estéreo.
+- El manifiesto de proyectos v2 añade divisiones y una referencia relativa
+  al render activo. Se publica tras copiar el render y nunca sustituye la
+  copia original del proyecto. Se leen manifiestos v1 sin migración
+  obligatoria. El historial de deshacer y las pistas individuales de una
+  mezcla pertenecen a la sesión; se guarda el resultado renderizado.
+
+## Fase 08: rendimiento y robustez
+
+- Para recortes de WAV con PCM lineal de al menos un minuto, `FfmpegAudio`
+  limita la entrada a una ventana que empieza en un segundo entero. Traduce
+  los límites a muestras relativas a esa ventana y mantiene la validación
+  de la salida. Los formatos comprimidos mantienen la ruta anterior.
+- El isolate de ondas reutiliza un búfer de lectura PCM, conserva los bytes
+  de marcos incompletos entre lecturas y publica los mismos niveles de
+  picos. La separación entre decodificador y consumidor se mantiene.
+- `JustAudioPreview` observa el ciclo de vida. Al ocultar la aplicación
+  conserva la posición y libera el decodificador de una pista activa.
+  Volver a primer plano no inicia la escucha. Los diálogos que solo dejan
+  la app inactiva conservan el comportamiento del foco de audio nativo.
+- Antes de lanzar la interfaz, `workspace_recovery.dart` aísla directorios
+  temporales propios abandonados y borra los aislados en segundo plano.
+  Solo considera directorios directos con nombres esperados y omite
+  enlaces simbólicos. Android e iOS configuran la exclusión de los
+  proyectos privados de las copias automáticas del sistema.
+
+## Fase 09: preparación de publicación
+
+- La firma de distribución Android se configura fuera del repositorio.
+  Gradle rechaza `release` si falta la configuración; la firma de
+  depuración sigue disponible para desarrollo.
+- Runner incluye el manifiesto de privacidad propio de la app. Los
+  manifiestos de los SDK y la firma se verifican en el archivo de Xcode.
+- Los recursos de marca se empaquetan en ambos sistemas. Ajustes ofrece
+  información de privacidad sin conexión. El procedimiento de entrega
+  y los criterios de distribución quedan en [RELEASE.md](RELEASE.md).

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../audio_engine/audio_engine.dart';
+import '../audio_engine/waveform/waveform_cache.dart';
 import '../core/l10n/generated/app_localizations.dart';
 import '../core/theme/studio_theme.dart';
 import '../editor/presentation/editor_page.dart';
@@ -17,6 +18,7 @@ import '../projects/data/project_store.dart';
 import '../projects/domain/saved_project.dart';
 import '../projects/presentation/projects_page.dart';
 import '../settings/presentation/settings_page.dart';
+import 'editor_orientation.dart';
 
 enum _Section {
   library(Icons.library_music_outlined, Icons.library_music),
@@ -72,11 +74,14 @@ class _StudioShellState extends State<StudioShell> {
     if (_section == _Section.projects) unawaited(_projects.refresh());
   }
 
-  void _openWorkspace(String title, Widget page) {
+  void _openWorkspace(String title, Widget page, {bool centerTitle = false}) {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (context) => Scaffold(
-          appBar: AppBar(title: Text(title)),
+          appBar: AppBar(
+            title: Text(title),
+            centerTitle: centerTitle ? true : null,
+          ),
           body: page,
         ),
       ),
@@ -85,25 +90,42 @@ class _StudioShellState extends State<StudioShell> {
 
   void _openExport(
     AppLocalizations strings,
-    ImportedTrack? track, [
+    ImportedTrack? track, {
     AudioRange? range,
-  ]) => _openWorkspace(
-    strings.exportTitle,
-    ExportPage(track: track, range: range),
+    WaveformCache? waveform,
+  }) => _openWorkspace(
+    strings.exportScreenTitle,
+    ExportPage(track: track, range: range, waveform: waveform),
+    centerTitle: true,
   );
 
-  void _openEditor(AppLocalizations strings) => _openWorkspace(
-    strings.editorTitle,
-    EditorPage(
-      library: _library,
-      openExport: (track, range) => _openExport(strings, track, range),
-      savedSelection: _projects.selectionFor,
-      saveProject: _saveProject,
-    ),
-  );
+  void _openEditor(AppLocalizations strings) =>
+      Navigator.of(context).push<void>(
+        EditorWorkspaceRoute(
+          builder: (context) => EditorPage(
+            library: _library,
+            openExport: (track, range, waveform) =>
+                _openExport(strings, track, range: range, waveform: waveform),
+            savedSelection: _projects.selectionFor,
+            savedSplits: _projects.splitsFor,
+            saveProject: _saveProject,
+            pickLayer: _importer.pickTrack,
+          ),
+        ),
+      );
 
-  Future<void> _saveProject(ImportedTrack track, AudioRange range) async {
-    final saved = await _projects.save(track, range);
+  Future<void> _saveProject(
+    ImportedTrack track,
+    ImportedTrack edited,
+    AudioRange range,
+    List<Duration> splits,
+  ) async {
+    final saved = await _projects.save(
+      track,
+      range,
+      editedTrack: edited,
+      splits: splits,
+    );
     if (!mounted) return;
     final strings = AppLocalizations.of(context);
     final failure = _projects.failure ?? ProjectFailure.save;
@@ -143,7 +165,12 @@ class _StudioShellState extends State<StudioShell> {
     final page = _page(strings);
     return Scaffold(
       appBar: AppBar(
-        title: Text(strings.appTitle),
+        title: Text(
+          strings.appTitle,
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        titleSpacing: 0,
         leading: ExcludeSemantics(
           child: Icon(
             Icons.graphic_eq,

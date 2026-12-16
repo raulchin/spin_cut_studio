@@ -12,6 +12,8 @@ void main() {
     expect(find.text('Tu biblioteca de audio'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.byType(NavigationRail), findsNothing);
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     await _tapText(tester, 'Editor de audio');
     expect(find.text('Importa una pista para ver su onda'), findsOneWidget);
@@ -51,7 +53,7 @@ void main() {
     expect(find.text('Preferencias y aplicación'), findsOneWidget);
   });
 
-  testWidgets('Ofrece español y las licencias con texto ampliado', (
+  testWidgets('Ofrece español, licencias y privacidad con texto ampliado', (
     tester,
   ) async {
     tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
@@ -71,6 +73,23 @@ void main() {
     await tester.tap(licenses);
     await tester.pumpAndSettle();
     expect(find.byType(LicensePage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    final privacy = find.text('Privacidad');
+    await tester.scrollUntilVisible(privacy, 120);
+    await tester.tap(privacy);
+    await tester.pumpAndSettle();
+    final dialog = find.byType(AlertDialog);
+    expect(dialog, findsOneWidget);
+    expect(
+      find.descendant(
+        of: dialog,
+        matching: find.textContaining('procesa el audio en tu dispositivo'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }

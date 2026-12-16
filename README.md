@@ -1,16 +1,10 @@
-# spin_cut_studio
+# SpinCut Studio
 
-A new Flutter project.
+Editor de audio local para Android e iOS.
 
-## Getting Started
+Con Flutter instalado, ejecuta `flutter pub get` y `flutter run`.
+Para probar, importa un archivo local desde Biblioteca y abre el Editor.
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- [Preparación de publicación](docs/RELEASE.md)
+- [Política de privacidad](docs/PRIVACY.md)
+- [Estado y pruebas del proyecto](docs/PROGRESS.md)

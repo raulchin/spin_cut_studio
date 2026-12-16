@@ -14,7 +14,7 @@ class ProjectStore {
   static final _idPattern = RegExp(r'^project-[a-zA-Z0-9-]+$');
   static final _extensionPattern = RegExp(r'\.[a-zA-Z0-9]{1,8}$');
   static const _manifest = 'project.json';
-  static const _schemaVersion = 1;
+  static final _renderPattern = RegExp(r'^edit-[a-zA-Z0-9-]+$');
   static const _metadataLimit = 32 * 1024;
 
   Future<Directory> _root() async {
@@ -36,7 +36,9 @@ class ProjectStore {
         final project = await _read(entry, id);
         projects.add((
           project: project,
-          available: await _audio(entry, project.name).exists(),
+          available:
+              await _audio(entry, project.name).exists() &&
+              await _workingAudio(entry, project).exists(),
         ));
       } on Exception {
         // Se conservan los datos ilegibles o de una versión más reciente.
@@ -55,6 +57,8 @@ class ProjectStore {
     required File source,
     required AudioRange range,
     required Duration position,
+    File? editedSource,
+    List<Duration> splits = const [],
   }) async {
     final root = await _root();
     final draft = await root.createTemp('.draft-');
@@ -62,15 +66,22 @@ class ProjectStore {
         .where((segment) => segment.isNotEmpty)
         .last
         .substring(7);
-    final project = SavedProject(
+    var project = SavedProject(
       id: 'project-${DateTime.now().microsecondsSinceEpoch}-$suffix',
       name: name,
       range: range,
       position: position,
       recentAt: DateTime.now().toUtc(),
+      splits: splits,
     );
     try {
       await source.copy(_audio(draft, name).path);
+      if (editedSource != null) {
+        project = project.withActivity(
+          project.recentAt,
+          rendered: await _copyEdit(draft, editedSource),
+        );
+      }
       await _write(draft, project);
       // Solo se hace visible el proyecto cuando ya existen audio y metadatos.
       await draft.rename(_directory(root, project.id).path);
@@ -81,13 +92,63 @@ class ProjectStore {
     }
   }
 
-  Future<void> update(SavedProject project) async {
+  Future<SavedProject> update(
+    SavedProject project, {
+    File? editedSource,
+    bool clearEdited = false,
+  }) async {
+    if (editedSource != null && clearEdited) {
+      throw const FormatException(
+        'No se puede sustituir y retirar la misma edición.',
+      );
+    }
     final directory = _directory(await _root(), project.id);
-    await _write(directory, project);
+    _workingAudio(directory, project);
+    final previous = project.rendered;
+    final rendered = editedSource == null
+        ? null
+        : await _copyEdit(directory, editedSource);
+    final next = project.withActivity(
+      project.recentAt,
+      rendered: rendered,
+      clearRendered: clearEdited,
+    );
+    try {
+      await _write(directory, next);
+    } catch (_) {
+      if (rendered != null) {
+        await _discard(Directory('${directory.path}/$rendered'));
+      }
+      rethrow;
+    }
+    if (previous != null && previous != next.rendered) {
+      await _discard(Directory('${directory.path}/$previous'));
+    }
+    return next;
   }
 
   Future<File> source(SavedProject project) async =>
-      _audio(_directory(await _root(), project.id), project.name);
+      _workingAudio(_directory(await _root(), project.id), project);
+
+  File _workingAudio(Directory directory, SavedProject project) {
+    final render = project.rendered;
+    if (render == null) return _audio(directory, project.name);
+    if (!_renderPattern.hasMatch(render)) {
+      throw const FormatException('Versión de edición inválida.');
+    }
+    return File('${directory.path}/$render/audio.wav');
+  }
+
+  Future<String> _copyEdit(Directory directory, File source) async {
+    final render = await directory.createTemp('edit-');
+    try {
+      await source.copy('${render.path}/audio.wav');
+      return render.uri.pathSegments.where((part) => part.isNotEmpty).last;
+    } catch (_) {
+      await _discard(render);
+      rethrow;
+    }
+  }
 
   Future<void> delete(SavedProject project) async {
     final root = await _root();
@@ -117,14 +178,21 @@ class ProjectStore {
     final data = jsonDecode(await file.readAsString());
     if (data
         case {
-          'version': _schemaVersion,
+          'version': int schema,
           'name': String name,
           'startUs': int start,
           'endUs': int end,
           'positionUs': int position,
           'recentAt': String recent,
         }
-        when name.isNotEmpty && start >= 0 && end > start && position >= 0) {
+        when (schema == 1 || schema == 2) &&
+            name.isNotEmpty &&
+            start >= 0 &&
+            end > start &&
+            position >= 0) {
+      final (splits, rendered) = schema == 1
+          ? (const <Duration>[], null)
+          : _readEdit(data);
       return SavedProject(
         id: id,
         name: name,
@@ -134,9 +202,32 @@ class ProjectStore {
         ),
         position: Duration(microseconds: position),
         recentAt: DateTime.parse(recent).toUtc(),
+        splits: splits,
+        rendered: rendered,
       );
     }
     throw const FormatException('Metadatos de proyecto no compatibles.');
+  }
+
+  (List<Duration>, String?) _readEdit(Map data) {
+    final values = data['splitsUs'];
+    final rendered = data['rendered'];
+    if (values is! List ||
+        values.length > 100 ||
+        (rendered != null &&
+            (rendered is! String || !_renderPattern.hasMatch(rendered)))) {
+      throw const FormatException('Metadatos de edición no compatibles.');
+    }
+    var previous = 0;
+    final splits = <Duration>[];
+    for (final value in values) {
+      if (value is! int || value <= previous) {
+        throw const FormatException('Divisiones del proyecto no válidas.');
+      }
+      splits.add(Duration(microseconds: value));
+      previous = value;
+    }
+    return (List.unmodifiable(splits), rendered as String?);
   }
 
   Future<void> _write(Directory directory, SavedProject project) async {
@@ -145,12 +236,20 @@ class ProjectStore {
       final file = File('${draft.path}/$_manifest');
       await file.writeAsString(
         jsonEncode({
-          'version': _schemaVersion,
+          'version': project.rendered != null || project.splits.isNotEmpty
+              ? 2
+              : 1,
           'name': project.name,
           'startUs': project.range.start.inMicroseconds,
           'endUs': project.range.end.inMicroseconds,
           'positionUs': project.position.inMicroseconds,
           'recentAt': project.recentAt.toUtc().toIso8601String(),
+          if (project.rendered != null || project.splits.isNotEmpty) ...{
+            'rendered': project.rendered,
+            'splitsUs': project.splits
+                .map((part) => part.inMicroseconds)
+                .toList(),
+          },
         }),
         flush: true,
       );

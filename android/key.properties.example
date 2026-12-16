@@ -1,0 +1,4 @@
+storeFile=/ruta/privada/spincut-upload.p12
+storePassword=
+keyAlias=spincut-upload
+keyPassword=

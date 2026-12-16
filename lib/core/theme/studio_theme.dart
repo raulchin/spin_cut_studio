@@ -6,6 +6,8 @@ abstract final class StudioLayout {
   static const double large = 24;
   static const double extraLarge = 32;
   static const double panelRadius = 20;
+  static const double primaryActionHeight = 56;
+  static const double pairedActionsWidth = 520;
   static const double wideNavigation = 720;
   static const double maxPageWidth = 760;
 }
@@ -20,6 +22,10 @@ abstract final class StudioTheme {
   static const _markers = Color(0xff7cfc50);
   static const _text = Color(0xfff8fafc);
   static const _outline = Color(0xff303c52);
+
+  static const brandActionGradient = LinearGradient(
+    colors: [Color(0xff006d70), Color(0xff4244ad), Color(0xff7138bf)],
+  );
 
   static final ThemeData dark = _build();
 
@@ -57,10 +63,21 @@ abstract final class StudioTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
+        height: 68,
         backgroundColor: colors.surfaceContainer,
+        indicatorColor: colors.primary.withValues(alpha: .15),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected)
+                ? colors.primary
+                : colors.onSurfaceVariant,
+          ),
+        ),
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: colors.surfaceContainer,
+        indicatorColor: colors.primary.withValues(alpha: .15),
+        selectedIconTheme: IconThemeData(color: colors.primary),
       ),
     );
   }

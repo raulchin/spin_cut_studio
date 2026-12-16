@@ -10,6 +10,7 @@ import 'package:spin_cut_studio/audio_engine/audio_engine.dart';
 import 'package:spin_cut_studio/audio_engine/encoding_options.dart';
 import 'package:spin_cut_studio/audio_engine/ffmpeg_audio.dart';
 import 'package:spin_cut_studio/audio_engine/just_audio_preview.dart';
+import 'package:spin_cut_studio/editor/presentation/waveform_timeline.dart';
 import 'package:spin_cut_studio/library/data/local_library_importer.dart';
 
 import '../test/support/audio_fixture.dart';
@@ -92,21 +93,42 @@ void main() {
       await tester.pumpWidget(SpinCutApp(libraryImporter: importer));
       await tester.pumpAndSettle();
       await _tap(tester, find.text('Importar audio'));
+      await _tap(tester, find.text('Exportación'));
+      expect(find.text('Pista completa'), findsOneWidget);
+      expect(find.text('00:00:10.000'), findsOneWidget);
+      expect(find.text('Inicio'), findsNothing);
+      await _tap(tester, find.text('WAV'));
+      await tester.enterText(find.byType(TextFormField), 'pista completa');
+      await _tap(tester, find.text('Exportar'));
+      expect(find.text('Archivo listo'), findsOneWidget);
+      final whole = await work
+          .list(recursive: true)
+          .where((item) => item.path.endsWith('/pista completa.wav'))
+          .single;
+      final track = await _audio.inspect(File(whole.path));
+      expect(track.duration, const Duration(seconds: 10));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
       await _tap(tester, find.text('Editor de audio'));
-      await _tap(tester, find.text('Editar tiempos'));
+      await _tap(tester, find.text('Inicio'));
       final fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), '1237');
       await tester.enterText(fields.at(1), '4863');
       await _tap(tester, find.text('Aplicar'));
-      await _tap(tester, find.text('Exportar selección'));
-      expect(
-        find.text('Selección: 00:00:01.237 → 00:00:04.863'),
-        findsOneWidget,
-      );
-      await _tap(tester, find.byType(DropdownButtonFormField<AudioFormat>));
-      await _tap(tester, find.text('WAV').last);
+      final editor = find.byType(WaveformTimeline);
+      final player = tester.widget<WaveformTimeline>(editor).player;
+      const position = Duration(seconds: 2);
+      await player.seek(position);
+      await _tap(tester, find.byTooltip('Exportar selección'));
+      expect(find.text('Recorte seleccionado'), findsOneWidget);
+      expect(find.text('00:00:01.237'), findsOneWidget);
+      expect(find.text('00:00:04.863'), findsOneWidget);
+      expect(find.text('00:00:03.626'), findsOneWidget);
+      await _tap(tester, find.text('WAV'));
       await tester.enterText(find.byType(TextFormField), 'mezcla final');
-      await _tap(tester, find.text('Generar archivo'));
+      await _tap(tester, find.text('Exportar'));
+      expect(find.text('Archivo listo'), findsOneWidget);
       expect(find.text('mezcla final.wav'), findsOneWidget);
       expect(find.text('Guardar'), findsOneWidget);
       expect(find.text('Compartir'), findsOneWidget);
@@ -132,6 +154,13 @@ void main() {
         Uint8List.sublistView(original, 44 + rangeStart * 4, 44 + rangeEnd * 4),
       );
       expect(await input.readAsBytes(), original);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      final resumed = tester.widget<WaveformTimeline>(editor);
+      expect(resumed.player, same(player));
+      expect(resumed.player.position, position);
+      expect(resumed.selection.start, fixtureRange.start);
+      expect(resumed.selection.end, fixtureRange.end);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     },

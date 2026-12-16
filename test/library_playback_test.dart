@@ -14,6 +14,13 @@ void main() {
   testWidgets('Importa, muestra metadatos, pausa y busca desde Biblioteca', (
     tester,
   ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 600);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
     final directory = await tester.runAsync(
       () => Directory.systemTemp.createTemp('player-test-'),
     );
@@ -21,15 +28,25 @@ void main() {
       if (await directory!.exists()) await directory.delete(recursive: true);
     });
     final player = FakeTrackPlayer();
-    final importer = _Importer([_track(directory!, player)]);
+    final replacement = Completer<ImportedTrack?>();
+    final importer = _Importer([
+      _track(directory!, player),
+      replacement.future,
+      LibraryFailure.invalidAudio,
+    ]);
     await tester.pumpWidget(SpinCutApp(libraryImporter: importer));
     await tester.pumpAndSettle();
     await _tap(tester, find.text('Importar audio'));
 
     expect(find.text('mezcla.wav'), findsOneWidget);
+    expect(find.text('Pista activa'), findsOneWidget);
+    expect(find.text('WAV · 00:10'), findsOneWidget);
+    expect(find.textContaining('PCM_S16LE'), findsNothing);
+    await _tap(tester, find.text('Detalles de la pista'));
     expect(find.textContaining('PCM_S16LE'), findsOneWidget);
     expect(find.text('Canales: 2'), findsOneWidget);
     expect(find.textContaining('Hz'), findsOneWidget);
+    await _tap(tester, find.text('Detalles de la pista'));
 
     await _tap(tester, find.text('Reproducir'));
     expect(player.playback.playing, isTrue);
@@ -41,6 +58,37 @@ void main() {
     await tester.tapAt(rect.center);
     await tester.pumpAndSettle();
     expect(player.position.inSeconds, inInclusiveRange(4, 5));
+
+    final position = player.position;
+    final replace = find.text('Importar otra pista');
+    await tester.ensureVisible(replace);
+    await tester.tap(replace);
+    await tester.pump();
+    expect(find.text('Preparando audio…'), findsOneWidget);
+    final button = tester.widget<FilledButton>(
+      find.ancestor(of: replace, matching: find.byType(FilledButton)),
+    );
+    expect(button.onPressed, isNull);
+    replacement.complete(null);
+    await tester.pumpAndSettle();
+    expect(find.text('Preparando audio…'), findsNothing);
+    expect(find.text('mezcla.wav'), findsOneWidget);
+
+    await _tap(tester, replace);
+    expect(find.textContaining('no contiene audio válido'), findsOneWidget);
+    expect(find.text('mezcla.wav'), findsOneWidget);
+    expect(player.position, position);
+    expect(tester.takeException(), isNull);
+
+    tester.view.physicalSize = const Size(844, 390);
+    await tester.pumpAndSettle();
+    final editor = tester.getTopLeft(find.text('Editor de audio'));
+    final export = tester.getTopLeft(find.text('Exportación'));
+    expect(export.dx, greaterThan(editor.dx));
+    expect(export.dy, closeTo(editor.dy, 1));
+    expect(find.text('mezcla.wav'), findsOneWidget);
+    expect(player.position, position);
+    expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

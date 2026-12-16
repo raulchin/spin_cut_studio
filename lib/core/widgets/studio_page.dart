@@ -5,9 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/studio_theme.dart';
 
 class StudioPage extends StatelessWidget {
-  const StudioPage({super.key, required this.children});
+  const StudioPage({super.key, required this.children, this.compact = false});
 
   final List<Widget> children;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -15,18 +16,19 @@ class StudioPage extends StatelessWidget {
       top: false,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final spacing = compact ? StudioLayout.medium : StudioLayout.large;
           final horizontal = math.max(
-            StudioLayout.large,
+            spacing,
             (constraints.maxWidth - StudioLayout.maxPageWidth) / 2,
           );
           return SingleChildScrollView(
             padding: EdgeInsets.symmetric(
               horizontal: horizontal,
-              vertical: StudioLayout.extraLarge,
+              vertical: compact ? StudioLayout.small : StudioLayout.extraLarge,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: StudioLayout.large,
+              spacing: spacing,
               children: children,
             ),
           );

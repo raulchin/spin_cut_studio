@@ -36,6 +36,8 @@ class ProjectsController extends ChangeNotifier {
   ProjectFailure? _failure;
   ImportedTrack? _workingTrack;
   SavedProject? _workingProject;
+  String? _savedSourcePath;
+  bool _anchorEdited = false;
 
   List<RecentProject> get projects => _projects;
   int get unreadable => _unreadable;
@@ -43,7 +45,13 @@ class ProjectsController extends ChangeNotifier {
   ProjectFailure? get failure => _failure;
 
   AudioRange? selectionFor(ImportedTrack track) =>
-      identical(track, _workingTrack) ? _workingProject?.range : null;
+      _hasSavedState(track) ? _workingProject?.range : null;
+
+  List<Duration> splitsFor(ImportedTrack track) =>
+      _hasSavedState(track) ? _workingProject?.splits ?? const [] : const [];
+
+  bool _hasSavedState(ImportedTrack track) =>
+      identical(track, _workingTrack) && track.source?.path == _savedSourcePath;
 
   Future<void> refresh() => _run(ProjectFailure.list, () async {
     final listing = await store.list();
@@ -51,19 +59,30 @@ class ProjectsController extends ChangeNotifier {
     _unreadable = listing.unreadable;
   });
 
-  Future<bool> save(ImportedTrack track, AudioRange range) async =>
+  Future<bool> save(
+    ImportedTrack track,
+    AudioRange range, {
+    ImportedTrack? editedTrack,
+    List<Duration> splits = const [],
+  }) async =>
       await _run(ProjectFailure.save, () async {
         final source = track.source;
         if (source == null) throw ProjectFailure.missing;
-        range.samples(track.info);
+        final active = editedTrack ?? track;
+        range.samples(active.info);
         final position = Duration(
-          microseconds: track.player.position.inMicroseconds.clamp(
+          microseconds: active.player.position.inMicroseconds.clamp(
             0,
-            track.playbackDuration.inMicroseconds,
+            active.playbackDuration.inMicroseconds,
           ),
         );
         final previous = identical(_workingTrack, track)
             ? _workingProject
+            : null;
+        final rendered =
+            !identical(active, track) || (previous != null && _anchorEdited);
+        final edit = rendered && active.source?.path != _savedSourcePath
+            ? active.source
             : null;
         final project = previous == null
             ? await store.create(
@@ -71,28 +90,27 @@ class ProjectsController extends ChangeNotifier {
                 source: source,
                 range: range,
                 position: position,
+                editedSource: edit,
+                splits: splits,
               )
-            : await _update(previous, range, position);
+            : await store.update(
+                previous.withActivity(
+                  DateTime.now().toUtc(),
+                  range: range,
+                  position: position,
+                  splits: splits,
+                ),
+                editedSource: edit,
+                clearEdited: !rendered,
+              );
+        if (previous == null) _anchorEdited = false;
         _workingTrack = track;
         _workingProject = project;
+        _savedSourcePath = active.source?.path;
         _remember(project);
         return true;
       }) ??
       false;
-
-  Future<SavedProject> _update(
-    SavedProject project,
-    AudioRange range,
-    Duration position,
-  ) async {
-    final updated = project.withActivity(
-      DateTime.now().toUtc(),
-      range: range,
-      position: position,
-    );
-    await store.update(updated);
-    return updated;
-  }
 
   Future<bool> open(SavedProject project) async =>
       await _run(ProjectFailure.open, () async {
@@ -120,6 +138,8 @@ class ProjectsController extends ChangeNotifier {
         }
         _workingTrack = library.track;
         _workingProject = project;
+        _savedSourcePath = library.track?.source?.path;
+        _anchorEdited = project.rendered != null;
         final recent = project.withActivity(DateTime.now().toUtc());
         try {
           await store.update(recent);
@@ -142,6 +162,8 @@ class ProjectsController extends ChangeNotifier {
         if (_workingProject?.id == project.id) {
           _workingTrack = null;
           _workingProject = null;
+          _savedSourcePath = null;
+          _anchorEdited = false;
         }
       });
 

@@ -12,6 +12,38 @@ const _position = Duration(milliseconds: 2501);
 
 void main() {
   test(
+    'Conserva el origen al sustituir y retirar un render de un proyecto v2',
+    () async {
+      final support = await _workspace();
+      final input = await File('${support.path}/mezcla.mp3')
+          .writeAsBytes([7, 2, 5]);
+      final mix = await File('${support.path}/mezcla.wav').writeAsBytes([8]);
+      final store = ProjectStore(supportDirectory: () async => support);
+      final project = await store.create(
+        name: 'mezcla.mp3',
+        source: input,
+        range: _range,
+        position: _position,
+        editedSource: mix,
+        splits: const [Duration(seconds: 2)],
+      );
+      final restored = (await store.list()).projects.single.project;
+      expect(restored.splits, [const Duration(seconds: 2)]);
+      final previous = await store.source(restored);
+      expect(previous.path, endsWith('/audio.wav'));
+      expect(await previous.readAsBytes(), [8]);
+
+      await mix.writeAsBytes([9]);
+      final next = await store.update(project, editedSource: mix);
+      expect(await previous.exists(), isFalse);
+      expect(await (await store.source(next)).readAsBytes(), [9]);
+      final original = await store.update(next, clearEdited: true);
+      expect(await (await store.source(original)).readAsBytes(), [7, 2, 5]);
+      expect(await input.readAsBytes(), [7, 2, 5]);
+    },
+  );
+
+  test(
     'Reabre y actualiza proyectos sin modificar ni duplicar el audio original',
     () async {
       final support = await _workspace();

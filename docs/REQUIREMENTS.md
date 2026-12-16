@@ -2,6 +2,64 @@
 
 `AGENTS.md` mantiene la especificación funcional del producto.
 
+## Mantenimiento: cuadrícula rítmica
+
+- Detectar pulsos en toda la pista de forma local, cancelable y en segundo
+  plano, con origen independiente de cero y seguimiento del tempo local.
+- Mostrar u ocultar el mapa sobre la onda sin alterar la selección, el zoom
+  ni la reproducción. Distinguir los inicios de compás solo si hay evidencia.
+- Ajustar ambos marcadores a ¼, ½, 1, 2 o 4 beats con el imán; conservar la
+  edición libre y los tiempos numéricos. Permitir BPM y origen manuales.
+- Mostrar la duración musical y crear bucles de 4, 8, 16 o 32 beats sin
+  alterar el original. Si no hay una secuencia fiable o no cabe, conservar
+  la selección. Exportar el mismo intervalo que usa la escucha.
+
+## Mantenimiento: orientación del Editor
+
+- Solicitar ambos sentidos de orientación horizontal mientras el Editor sea
+  la página activa. Restaurar la política habitual de orientación fuera de
+  la ruta, respetando los ajustes del dispositivo.
+- Mantener un editor vertical usable si el sistema ignora la solicitud.
+  Conservar la pista, los tiempos, la ventana temporal y las ediciones
+  cuando cambian las dimensiones.
+- En un teléfono horizontal, mantener visibles el transporte y los tiempos
+  junto a la onda. Permitir saltar al inicio y al fin de la selección y
+  mover solo la vista desde el minimapa.
+
+## Mantenimiento: Exportación
+
+- Distinguir pista completa y recorte y mostrar duración; el recorte
+  incluye inicio y fin en milisegundos.
+- Presentar en tarjetas únicamente los formatos detectados. Mantener
+  edición de nombre, calidad, número de canales y frecuencia de salida.
+- Mostrar progreso real y validación, permitir cancelar cuando proceda
+  y habilitar guardar o compartir solo cuando exista un archivo verificado.
+
+## Mantenimiento: Editor
+
+- Distinguir datos de la onda, selección, marcadores, divisiones y cursor.
+  Los tiradores deben poder manipularse por separado incluso en un intervalo
+  corto. Cada tirador anuncia su tiempo y permite abrir la edición manual
+  en milisegundos, también accesible desde las tarjetas de tiempo.
+- El zoom indica la ampliación actual y permite volver a la pista completa.
+  Al rotar se conserva la ventana en la medida permitida por el nuevo
+  ancho, junto con la selección y el reproductor activo.
+- La barra de herramientas debe mantener accesibles las operaciones
+  existentes, y mostrar progreso, errores y cancelación cuando proceda.
+  Con texto ampliado, las etiquetas deben caber completas en sus botones.
+  Identificar si el transporte controla la pista o el fragmento.
+
+## Mantenimiento: Biblioteca
+
+- Importar o reemplazar mediante una acción principal visible, con estados
+  de preparación y error. Cancelar o fallar la sustitución debe conservar
+  la pista activa.
+- Mostrar nombre, formato, duración y transporte en la ficha principal.
+  Códec, canales, frecuencia de muestreo y aviso de copia temporal deben
+  seguir disponibles en los detalles de la pista.
+- Los accesos al Editor y a Exportación deben seguir disponibles con lector
+  de pantalla y texto ampliado, en orientación vertical u horizontal.
+
 ## Fase 00: validación técnica
 
 | Validación | Comprobación |
@@ -100,3 +158,37 @@ formato no garantiza que lo haga el reproductor nativo.
 - Informar de fuentes ausentes, metadatos ilegibles y fallos de lectura,
   guardado o espacio. Eliminar proyectos con confirmación conservando los
   archivos de origen y las exportaciones.
+
+## Fase 07: herramientas avanzadas
+
+- Aplicar fades al intervalo seleccionado, dividir en el cursor para
+  seleccionar segmentos y eliminar un intervalo sin vaciar la pista.
+  Normalizar el pico de la pista activa a −1 dBFS.
+- Deshacer y rehacer cambios durante la sesión; reproducir y exportar
+  desde la versión que se está editando. Guardar el resultado y las
+  divisiones sin modificar el origen y reabrir proyectos de la fase 06.
+- Estimar BPM sin red e indicar cuando no se obtiene un resultado fiable.
+  Mezclar una pista base con pistas adicionales, ajustando el nivel y la
+  entrada de cada pista añadida antes de aplicar la mezcla estéreo.
+
+## Fase 08: optimización, seguridad y pruebas
+
+- Verificar que el recorte tardío optimizado de un WAV PCM conserva las
+  mismas muestras que el recorte de referencia. Comprobar que la onda de
+  una grabación larga puede cancelarse y volver a generarse.
+- Conservar la posición al ocultar la app y requerir una acción explícita
+  para volver a reproducir. Recuperar temporales propios abandonados sin
+  tocar proyectos publicados ni archivos ajenos.
+- Excluir el almacén privado de proyectos de las copias automáticas del
+  sistema y revisar los avisos de las dependencias Dart y FFmpeg nativo.
+
+## Fase 09: preparación de publicación
+
+- Generar un AAB con firma separada de depuración y verificar los
+  artefactos Android con páginas de 16 KiB. Archivar y validar el IPA
+  de distribución con el equipo de firma autorizado.
+- Preparar iconos, privacidad y ficha de tiendas. Verificar los avisos,
+  las fuentes correspondientes y las condiciones de sustitución o
+  reenlace de las bibliotecas nativas antes de distribuir.
+- Validar el flujo offline en los artefactos finales y completar la
+  revisión de tienda con las cuentas del titular.

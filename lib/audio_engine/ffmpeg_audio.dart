@@ -63,6 +63,7 @@ class FfmpegAudio {
   final AudioCommands commands;
 
   static const waveformLimit = Duration(minutes: 1);
+  static const _pcmWindowThreshold = Duration(minutes: 1);
   // Impide que un documento se interprete como una lista de rutas o URL.
   static const _inputPolicy = [
     '-protocol_whitelist',
@@ -182,11 +183,15 @@ class FfmpegAudio {
     ]);
   }
 
-  List<String> _localDecode(File input) => [
+  List<String> _localDecode(
+    File input, {
+    List<String> inputWindow = const [],
+  }) => [
     '-nostdin',
     '-v',
     'error',
     '-xerror',
+    ...inputWindow,
     ...localInput(input),
     ..._firstAudio,
   ];
@@ -258,6 +263,7 @@ class FfmpegAudio {
     }
     encoding?.validate(source);
     final bounds = range?.samples(source);
+    final window = _pcmWindow(source, bounds);
     final rate = encoding?.sampleRate ?? source.sampleRate;
     final channels = encoding?.channels ?? source.channels;
     final samples = bounds == null
@@ -272,17 +278,18 @@ class FfmpegAudio {
       throw const FormatException('El fragmento supera el límite de WAV.');
     }
     cancellation?.check();
-    final job = await workspace.createTemp('export-');
+    final job = await workspace.createTemp('spincut-export-');
     final partial = File('${job.path}/parcial.${format.extension}');
     try {
       await commands.execute(
         [
-          ..._localDecode(input),
+          ..._localDecode(input, inputWindow: window.arguments),
           if (onPosition != null) ...['-stats_period', '0.2', '-stats'],
           '-af',
           [
             if (bounds != null)
-              'atrim=start_sample=${bounds.start}:end_sample=${bounds.end}',
+              'atrim=start_sample=${bounds.start - window.skippedFrames}:'
+                  'end_sample=${bounds.end - window.skippedFrames}',
             'asetpts=N/SR/TB',
           ].join(','),
           '-c:a',
@@ -312,6 +319,36 @@ class FfmpegAudio {
       rethrow;
     }
   }
+
+  ({List<String> arguments, int skippedFrames}) _pcmWindow(
+    AudioInfo source,
+    ({int start, int end})? bounds,
+  ) {
+    // Solo PCM lineal en WAV permite traducir segundos enteros a muestras
+    // sin depender de paquetes comprimidos, marcas de edición ni relleno.
+    if (bounds == null ||
+        source.container != 'wav' ||
+        !_linearWavCodecs.contains(source.codec) ||
+        source.duration < _pcmWindowThreshold) {
+      return (arguments: const [], skippedFrames: 0);
+    }
+    final rate = source.sampleRate;
+    final start = bounds.start ~/ rate;
+    final end = (bounds.end + rate - 1) ~/ rate;
+    return (
+      arguments: ['-ss', '$start', '-t', '${end - start + 1}'],
+      skippedFrames: start * rate,
+    );
+  }
+
+  static const _linearWavCodecs = {
+    'pcm_u8',
+    'pcm_s16le',
+    'pcm_s24le',
+    'pcm_s32le',
+    'pcm_f32le',
+    'pcm_f64le',
+  };
 
   int _sampleTolerance(AudioFormat format, int rate, AudioInfo source) =>
       switch (format) {

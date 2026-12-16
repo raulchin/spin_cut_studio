@@ -6,24 +6,31 @@ import 'package:material_ui/material_ui.dart';
 import '../../audio_engine/audio_engine.dart';
 import '../../audio_engine/encoding_options.dart';
 import '../../audio_engine/ffmpeg_audio.dart';
+import '../../audio_engine/waveform/waveform_cache.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/theme/studio_theme.dart';
 import '../../core/widgets/studio_page.dart';
+import '../../core/widgets/studio_primary_action.dart';
 import '../../library/domain/imported_track.dart';
 import '../application/export_controller.dart';
 import '../data/export_destination.dart';
+import 'export_format_choices.dart';
+import 'export_status.dart';
+import 'export_summary.dart';
 
 class ExportPage extends StatelessWidget {
   const ExportPage({
     super.key,
     this.track,
     this.range,
+    this.waveform,
     this.audio = const FfmpegAudio(KitAudioCommands()),
     this.destination = const NativeExportDestination(),
   });
 
   final ImportedTrack? track;
   final AudioRange? range;
+  final WaveformCache? waveform;
   final FfmpegAudio audio;
   final ExportDestination destination;
 
@@ -35,11 +42,13 @@ class ExportPage extends StatelessWidget {
       return _ExportForm(
         track: current,
         range: range,
+        waveform: waveform,
         audio: audio,
         destination: destination,
       );
     }
     return StudioPage(
+      compact: true,
       children: [
         StudioPanel(
           icon: Icons.file_upload_outlined,
@@ -55,12 +64,14 @@ class _ExportForm extends StatefulWidget {
   const _ExportForm({
     required this.track,
     required this.range,
+    required this.waveform,
     required this.audio,
     required this.destination,
   });
 
   final ImportedTrack track;
   final AudioRange? range;
+  final WaveformCache? waveform;
   final FfmpegAudio audio;
   final ExportDestination destination;
 
@@ -70,6 +81,8 @@ class _ExportForm extends StatefulWidget {
 
 class _ExportFormState extends State<_ExportForm> {
   final _form = GlobalKey<FormState>();
+  final _nameField = GlobalKey<FormFieldState<String>>();
+  final _status = GlobalKey();
   late final _job = ExportController(
     track: widget.track,
     range: widget.range,
@@ -107,36 +120,68 @@ class _ExportFormState extends State<_ExportForm> {
     listenable: _job,
     builder: (context, _) => PopScope(
       canPop: !_job.delivering,
-      child: StudioPage(children: _content(context)),
+      child: StudioPage(
+        compact: true,
+        children: [LayoutBuilder(builder: _layout)],
+      ),
     ),
   );
 
-  List<Widget> _content(BuildContext context) {
+  Widget _layout(BuildContext context, BoxConstraints constraints) {
+    const spacing = StudioLayout.medium;
+    final width = constraints.maxWidth;
+    final wide = width >= StudioLayout.wideNavigation - spacing * 2;
+    final summaryWidth = wide ? (width - spacing) * .36 : width;
+    return Flex(
+      direction: wide ? Axis.horizontal : Axis.vertical,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: spacing,
+      children: [
+        SizedBox(
+          width: summaryWidth,
+          child: ExportSummary(
+            name: widget.track.name,
+            duration: _job.duration,
+            range: widget.range,
+            waveform: widget.waveform,
+          ),
+        ),
+        SizedBox(
+          width: wide ? width - summaryWidth - spacing : width,
+          child: _formContent(context),
+        ),
+      ],
+    );
+  }
+
+  Widget _formContent(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    final range = widget.range;
     final formats = _job.formats;
     final options =
         _options ??
         (formats == null || formats.isEmpty
             ? null
             : EncodingOptions.defaults(formats.first, widget.track.info));
-    return [
-      Text(widget.track.name, style: Theme.of(context).textTheme.headlineSmall),
-      Text(
-        range == null
-            ? strings.exportWholeTrack
-            : strings.exportRange(
-                _timestamp(range.start),
-                _timestamp(range.end),
-              ),
-      ),
-      if (formats == null) const LinearProgressIndicator(),
-      if (options != null) _settings(strings, options),
-      ExportStatus(job: _job),
-    ];
+    return Column(
+      spacing: StudioLayout.medium,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (formats == null) ...[
+          LinearProgressIndicator(semanticsLabel: strings.exportFormatsLoading),
+          Text(strings.exportFormatsLoading),
+        ],
+        if (formats != null && options != null)
+          _settings(strings, options, formats),
+        ExportStatus(key: _status, job: _job),
+      ],
+    );
   }
 
-  Widget _settings(AppLocalizations strings, EncodingOptions options) {
+  Widget _settings(
+    AppLocalizations strings,
+    EncodingOptions options,
+    List<AudioFormat> formats,
+  ) {
     final format = options.format;
     final enabled = !_job.busy;
     return Form(
@@ -145,46 +190,17 @@ class _ExportFormState extends State<_ExportForm> {
         spacing: StudioLayout.medium,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextFormField(
-            initialValue: _name,
-            enabled: enabled,
-            decoration: InputDecoration(
-              labelText: strings.exportName,
-              suffixText: '.${format.extension}',
-            ),
-            onChanged: (value) => _name = value,
-            validator: (value) {
-              try {
-                exportFilename(value ?? '', format);
-                return null;
-              } on FormatException {
-                return strings.exportInvalidName;
-              }
-            },
-          ),
-          _choice(
-            strings.exportFormat,
-            format,
-            _job.formats!,
-            (value) => value.label,
-            (value) => setState(
-              () =>
-                  _options = EncodingOptions.defaults(value, widget.track.info),
-            ),
-          ),
-          _choice(
-            strings.exportRate,
-            options.sampleRate,
-            format.sampleRates(widget.track.info.sampleRate),
-            (value) => strings.audioSampleRateHz('$value'),
-            (value) => _setOptions(options, rate: value),
-          ),
-          _choice(
-            strings.audioChannelsLabel,
-            options.channels,
-            format.channelCounts(widget.track.info.channels),
-            (value) => strings.exportChannelCount(value),
-            (value) => _setOptions(options, channels: value),
+          ExportFormatChoices(
+            available: formats,
+            selected: format,
+            onChanged: enabled
+                ? (value) => setState(
+                    () => _options = EncodingOptions.defaults(
+                      value,
+                      widget.track.info,
+                    ),
+                  )
+                : null,
           ),
           _choice(
             strings.exportQuality,
@@ -193,10 +209,78 @@ class _ExportFormState extends State<_ExportForm> {
             (value) => _quality(strings, format, value),
             (value) => _setOptions(options, quality: value),
           ),
-          FilledButton.icon(
+          _filename(strings, format),
+          _audioSettings(strings, options),
+          StudioPrimaryAction(
             onPressed: enabled ? () => _render(options) : null,
-            icon: const Icon(Icons.file_upload_outlined),
-            label: Text(strings.exportGenerate),
+            icon: Icons.file_upload_outlined,
+            label: strings.exportGenerate,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filename(AppLocalizations strings, AudioFormat format) {
+    final suffix = '.${format.extension}';
+    return TextFormField(
+      key: _nameField,
+      initialValue: _name,
+      enabled: !_job.busy,
+      decoration: _decoration(strings.exportName).copyWith(
+        suffixIcon: _name.trim().toLowerCase().endsWith(suffix)
+            ? null
+            : Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  end: StudioLayout.medium,
+                ),
+                child: Center(widthFactor: 1, child: Text(suffix)),
+              ),
+      ),
+      onChanged: (value) => setState(() => _name = value),
+      validator: (value) {
+        try {
+          exportFilename(value ?? '', format);
+          return null;
+        } on FormatException {
+          return strings.exportInvalidName;
+        }
+      },
+    );
+  }
+
+  Widget _audioSettings(AppLocalizations strings, EncodingOptions options) {
+    final format = options.format;
+    final number = NumberFormat.decimalPattern(
+      Localizations.localeOf(context).toLanguageTag(),
+    );
+    String rateLabel(int rate) =>
+        strings.audioSampleRateHz(number.format(rate));
+    return Card(
+      child: ExpansionTile(
+        maintainState: true,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        title: Text(strings.exportAudioSettings),
+        subtitle: Text(
+          '${strings.exportChannelCount(options.channels)} · ${rateLabel(options.sampleRate)}',
+        ),
+        childrenPadding: const EdgeInsets.all(StudioLayout.medium),
+        children: [
+          _choice(
+            strings.audioChannelsLabel,
+            options.channels,
+            format.channelCounts(widget.track.info.channels),
+            strings.exportChannelCount,
+            (value) => _setOptions(options, channels: value),
+          ),
+          const SizedBox(height: StudioLayout.small),
+          _choice(
+            strings.exportRate,
+            options.sampleRate,
+            format.sampleRates(widget.track.info.sampleRate),
+            rateLabel,
+            (value) => _setOptions(options, rate: value),
           ),
         ],
       ),
@@ -243,7 +327,8 @@ class _ExportFormState extends State<_ExportForm> {
     key: ValueKey((label, current)),
     initialValue: current,
     isExpanded: true,
-    decoration: InputDecoration(labelText: label),
+    isDense: MediaQuery.textScalerOf(context).scale(16) < 21,
+    decoration: _decoration(label),
     items: [
       for (final value in values)
         DropdownMenuItem(value: value, child: Text(describe(value))),
@@ -255,118 +340,45 @@ class _ExportFormState extends State<_ExportForm> {
           },
   );
 
-  void _render(EncodingOptions options) {
-    if (_form.currentState?.validate() != true) return;
+  InputDecoration _decoration(String label) => InputDecoration(
+    labelText: label,
+    errorMaxLines: 3,
+    filled: true,
+    fillColor: Theme.of(context).colorScheme.surfaceContainer,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(StudioLayout.medium),
+    ),
+  );
+
+  Future<void> _render(EncodingOptions options) async {
+    if (_form.currentState?.validate() != true) {
+      _reveal(_nameField, ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+      return;
+    }
     FocusScope.of(context).unfocus();
-    unawaited(_job.render(_name, options));
-  }
-}
-
-class ExportStatus extends StatelessWidget {
-  const ExportStatus({super.key, required this.job});
-
-  final ExportController job;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    final phase = job.stage;
-    final failure = switch (job.failure) {
-      ExportFailure.formats => strings.exportFormatsError,
-      ExportFailure.render => strings.exportRenderError,
-      ExportFailure.noSpace => strings.exportSpaceError,
-      ExportFailure.save => strings.exportSaveError,
-      ExportFailure.share => strings.exportShareError,
-      null => null,
-    };
-    return Column(
-      spacing: StudioLayout.small,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (phase != null) _progress(context, strings, phase),
-        if (failure != null) Semantics(liveRegion: true, child: Text(failure)),
-        if (job.cancelled)
-          Semantics(liveRegion: true, child: Text(strings.exportCancelled)),
-        if (job.result case final result?)
-          _result(context, strings, result.file.uri.pathSegments.last),
-        if (job.savedName != null)
-          Semantics(liveRegion: true, child: Text(strings.exportSaved)),
-      ],
-    );
+    final pending = _job.render(_name, options);
+    _reveal(_status, ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+    await pending;
+    if (mounted) {
+      _reveal(_status, ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+    }
   }
 
-  Widget _progress(
-    BuildContext context,
-    AppLocalizations strings,
-    ExportStage phase,
-  ) {
-    final progress = phase == ExportStage.encoding ? job.progress : null;
-    final label = switch (phase) {
-      ExportStage.encoding =>
-        progress == null
-            ? strings.exportEncoding
-            : strings.exportEncodingProgress(
-                NumberFormat.percentPattern(
-                  Localizations.localeOf(context).toLanguageTag(),
-                ).format(progress),
-              ),
-      ExportStage.validating => strings.exportValidating,
-      ExportStage.saving => strings.exportSaving,
-      ExportStage.sharing => strings.exportSharing,
-    };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: StudioLayout.small,
-      children: [
-        LinearProgressIndicator(value: progress, semanticsLabel: label),
-        Text(label),
-        if (!job.delivering)
-          OutlinedButton(
-            onPressed: job.cancel,
-            child: Text(strings.exportCancel),
+  void _reveal(GlobalKey key, ScrollPositionAlignmentPolicy alignment) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final anchor = key.currentContext;
+      if (anchor != null) {
+        final duration = MediaQuery.disableAnimationsOf(anchor)
+            ? Duration.zero
+            : const Duration(milliseconds: 180);
+        unawaited(
+          Scrollable.ensureVisible(
+            anchor,
+            alignmentPolicy: alignment,
+            duration: duration,
           ),
-      ],
-    );
+        );
+      }
+    });
   }
-
-  Widget _result(BuildContext context, AppLocalizations strings, String name) =>
-      StudioPanel(
-        icon: Icons.audio_file_outlined,
-        title: name,
-        description: strings.exportReady,
-        action: Wrap(
-          spacing: StudioLayout.small,
-          children: [
-            OutlinedButton.icon(
-              onPressed: job.busy ? null : job.save,
-              icon: const Icon(Icons.save_alt),
-              label: Text(strings.exportSave),
-            ),
-            Builder(
-              builder: (context) => OutlinedButton.icon(
-                onPressed: job.busy
-                    ? null
-                    : () {
-                        final button = context.findRenderObject()! as RenderBox;
-                        unawaited(
-                          job.share(
-                            button.localToGlobal(Offset.zero) & button.size,
-                          ),
-                        );
-                      },
-                icon: const Icon(Icons.share_outlined),
-                label: Text(strings.exportShare),
-              ),
-            ),
-          ],
-        ),
-      );
-}
-
-String _timestamp(Duration time) {
-  final hour = time.inHours.toString().padLeft(2, '0');
-  final minute = (time.inMinutes % 60).toString().padLeft(2, '0');
-  final second = (time.inSeconds % 60).toString().padLeft(2, '0');
-  final millis = (time.inMilliseconds % 1000).toString().padLeft(3, '0');
-  return '$hour:$minute:$second.$millis';
 }

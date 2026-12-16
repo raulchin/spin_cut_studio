@@ -1,7 +1,28 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val signingPropertiesFile = providers.environmentVariable("SPINCUT_SIGNING_PROPERTIES")
+    .map { rootProject.file(it) }
+    .getOrElse(rootProject.file("key.properties"))
+val releaseSigning = Properties().apply {
+    if (signingPropertiesFile.isFile) {
+        signingPropertiesFile.inputStream().use { load(it) }
+    }
+}
+val missingSigningFields = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    .filter { releaseSigning.getProperty(it).isNullOrBlank() }
+val releaseKeystore = releaseSigning.getProperty("storeFile")?.takeIf { it.isNotBlank() }
+    ?.let { signingPropertiesFile.parentFile.resolve(it) }
+val releaseSigningError = when {
+    missingSigningFields.isNotEmpty() ->
+        "Configura la firma Android en key.properties o SPINCUT_SIGNING_PROPERTIES. Faltan: ${missingSigningFields.joinToString()}."
+    releaseKeystore?.isFile != true -> "El almacén de claves de publicación no existe."
+    else -> null
 }
 
 android {
@@ -15,23 +36,38 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.chinlabsgroup.spin_cut_studio"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
-    buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+    signingConfigs {
+        if (releaseSigningError == null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = releaseSigning.getProperty("storePassword")
+                keyAlias = releaseSigning.getProperty("keyAlias")
+                keyPassword = releaseSigning.getProperty("keyPassword")
+            }
         }
     }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+}
+
+val checkReleaseSigning = tasks.register("checkReleaseSigning") {
+    doLast {
+        check(releaseSigningError == null) { releaseSigningError.orEmpty() }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn(checkReleaseSigning)
 }
 
 kotlin {

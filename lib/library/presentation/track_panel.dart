@@ -17,40 +17,88 @@ class TrackPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(StudioLayout.medium),
-        child: Column(
-          spacing: StudioLayout.small,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(track.name, style: theme.textTheme.titleLarge),
-                ),
-                IconButton(
-                  tooltip: strings.removeAudio,
-                  onPressed: controller.importing
-                      ? null
-                      : controller.removeTrack,
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-            _metadata(context, strings),
-            if (track.usesPlaybackCopy) Text(strings.playbackCopy),
-            _Transport(track: track, controller: controller),
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: StudioLayout.small,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(strings.activeTrack, style: theme.textTheme.titleMedium),
         ),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              _trackHeader(context, strings),
+              _Transport(track: track, controller: controller),
+              const Divider(height: 1),
+              ExpansionTile(
+                title: Text(strings.trackDetails),
+                shape: const Border(),
+                collapsedShape: const Border(),
+                childrenPadding: const EdgeInsets.fromLTRB(
+                  StudioLayout.medium,
+                  0,
+                  StudioLayout.medium,
+                  StudioLayout.medium,
+                ),
+                expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _metadata(context, strings),
+                  if (track.usesPlaybackCopy) Text(strings.playbackCopy),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _trackHeader(BuildContext context, AppLocalizations strings) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final time = _time(track.info.duration);
+    return ListTile(
+      leading: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(StudioLayout.small),
+          gradient: StudioTheme.brandActionGradient,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(StudioLayout.small),
+          child: Icon(Icons.music_note, color: colors.onSurface),
+        ),
+      ),
+      title: Tooltip(
+        message: track.name,
+        excludeFromSemantics: true,
+        child: Text(
+          track.name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleMedium,
+        ),
+      ),
+      subtitle: Text(
+        '$_format · $time',
+        style: const TextStyle(fontFamily: StudioTheme.timeFontFamily),
+      ),
+      trailing: IconButton(
+        tooltip: strings.removeAudio,
+        onPressed: controller.importing ? null : controller.removeTrack,
+        icon: const Icon(Icons.close),
       ),
     );
   }
 
+  String get _format {
+    final container = track.info.container.split(',').first;
+    return container == 'mov' ? 'M4A/MP4' : container.toUpperCase();
+  }
+
   Widget _metadata(BuildContext context, AppLocalizations strings) {
     final info = track.info;
-    final container = info.container.split(',').first;
-    final format = container == 'mov' ? 'M4A/MP4' : container.toUpperCase();
     final number = NumberFormat.decimalPattern(
       Localizations.localeOf(context).toLanguageTag(),
     );
@@ -59,7 +107,7 @@ class TrackPanel extends StatelessWidget {
       spacing: StudioLayout.small,
       children: [
         Text(
-          '${strings.audioFormatLabel}: $format · ${info.codec.toUpperCase()}',
+          '${strings.audioFormatLabel}: $_format · ${info.codec.toUpperCase()}',
         ),
         Text('${strings.audioDurationLabel}: ${_time(info.duration)}'),
         Text('${strings.audioChannelsLabel}: ${number.format(info.channels)}'),
@@ -89,22 +137,24 @@ class _TransportState extends State<_Transport> {
     final strings = AppLocalizations.of(context);
     final player = widget.track.player;
     final enabled = !widget.controller.importing;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        StreamBuilder<Duration>(
-          stream: player.positions,
-          initialData: player.position,
-          builder: (context, snapshot) =>
-              _progress(strings, snapshot.data ?? player.position, enabled),
-        ),
-        StreamBuilder<TrackPlayback>(
-          stream: player.playbackChanges,
-          initialData: player.playback,
-          builder: (context, snapshot) =>
-              _playButton(strings, snapshot.data ?? player.playback, enabled),
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: StudioLayout.medium),
+      child: Column(
+        children: [
+          StreamBuilder<TrackPlayback>(
+            stream: player.playbackChanges,
+            initialData: player.playback,
+            builder: (context, snapshot) =>
+                _playButton(strings, snapshot.data ?? player.playback, enabled),
+          ),
+          StreamBuilder<Duration>(
+            stream: player.positions,
+            initialData: player.position,
+            builder: (context, snapshot) =>
+                _progress(strings, snapshot.data ?? player.position, enabled),
+          ),
+        ],
+      ),
     );
   }
 
@@ -119,6 +169,11 @@ class _TransportState extends State<_Transport> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text(
+          '${_time(selected)} / ${_time(duration)}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontFamily: StudioTheme.timeFontFamily),
+        ),
         Semantics(
           label: strings.seekAudioLabel,
           child: Slider(
@@ -131,10 +186,6 @@ class _TransportState extends State<_Transport> {
             semanticFormatterCallback: (value) =>
                 _time(Duration(microseconds: value.round())),
           ),
-        ),
-        Text(
-          '${_time(selected)} / ${_time(duration)}',
-          style: const TextStyle(fontFamily: StudioTheme.timeFontFamily),
         ),
       ],
     );
@@ -157,7 +208,10 @@ class _TransportState extends State<_Transport> {
         FilledButton.icon(
           onPressed: enabled ? widget.controller.togglePlayback : null,
           icon: Icon(state.playing ? Icons.pause : Icons.play_arrow),
-          label: Text(state.playing ? strings.pauseAudio : strings.playAudio),
+          label: Text(
+            state.playing ? strings.pauseAudio : strings.playAudio,
+            textAlign: TextAlign.center,
+          ),
         ),
       ],
     );

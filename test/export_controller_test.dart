@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:spin_cut_studio/audio_engine/audio_engine.dart';
 import 'package:spin_cut_studio/audio_engine/encoding_options.dart';
 import 'package:spin_cut_studio/audio_engine/ffmpeg_audio.dart';
+import 'package:spin_cut_studio/core/l10n/generated/app_localizations.dart';
+import 'package:spin_cut_studio/core/theme/studio_theme.dart';
 import 'package:spin_cut_studio/export/application/export_controller.dart';
 import 'package:spin_cut_studio/export/data/export_destination.dart';
+import 'package:spin_cut_studio/export/presentation/export_page.dart';
 import 'package:spin_cut_studio/library/domain/imported_track.dart';
 
 import 'support/fake_track_player.dart';
@@ -68,6 +71,87 @@ void main() {
     },
   );
 
+  testWidgets('Presenta los formatos detectados, progreso real y cancelación', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 600);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final track = (await tester.runAsync(_track))!;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: StudioTheme.dark,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ExportPage(
+            track: track,
+            range: const AudioRange(Duration(seconds: 1), Duration(seconds: 2)),
+            audio: _CancellableAudio(),
+            destination: _Destination(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('WAV'), findsOneWidget);
+    expect(find.text('Opus'), findsNothing);
+    expect(find.text('.wav'), findsOneWidget);
+    expect(find.text('Archivo listo'), findsNothing);
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+    final settings = find.text('Canales y frecuencia');
+    await tester.ensureVisible(settings);
+    await tester.tap(settings);
+    await tester.pumpAndSettle();
+    expect(find.text('Canales'), findsOneWidget);
+    expect(find.text('Frecuencia de salida'), findsOneWidget);
+    await tester.tap(settings);
+    await tester.pumpAndSettle();
+
+    final render = find.text('Exportar');
+    final filename = find.byType(TextFormField);
+    await tester.ensureVisible(filename);
+    await tester.enterText(filename, '../inválido');
+    await tester.ensureVisible(render);
+    await tester.tap(render);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Introduce un nombre válido'), findsOneWidget);
+
+    await tester.ensureVisible(filename);
+    await tester.enterText(filename, 'mezcla.wav');
+    await tester.pumpAndSettle();
+    expect(find.text('.wav'), findsNothing);
+    await tester.ensureVisible(render);
+    await tester.tap(render);
+    await tester.pump();
+    final progress = tester.widget<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(progress.value, .25);
+    expect(find.text('Guardar'), findsNothing);
+
+    final cancel = find.text('Cancelar exportación');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(find.text('Exportación cancelada.'), findsOneWidget);
+    expect(find.text('Archivo listo'), findsNothing);
+    tester.view.physicalSize = const Size(844, 390);
+    await tester.pumpAndSettle();
+    expect(find.text('Exportación cancelada.'), findsOneWidget);
+    final summary = tester.getTopLeft(find.text('Recorte seleccionado'));
+    final formatHeading = tester.getTopLeft(find.text('Formato de salida'));
+    expect(formatHeading.dx, greaterThan(summary.dx));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   test(
     'Cancelar limpia parciales, y quedarse sin espacio da un error específico',
     () async {
@@ -89,6 +173,31 @@ void main() {
   );
 }
 
+class _CancellableAudio extends Fake implements FfmpegAudio {
+  @override
+  Future<List<AudioFormat>> exportFormats() async => [AudioFormat.wav];
+
+  @override
+  Future<File> export({
+    required File input,
+    required AudioInfo source,
+    required AudioRange? range,
+    required AudioFormat format,
+    required Directory workspace,
+    ExportCancellation? cancellation,
+    void Function(Duration)? onPosition,
+    void Function()? onValidating,
+    EncodingOptions? encoding,
+  }) async {
+    final finished = Completer<void>();
+    await cancellation!.attach(() async => finished.complete());
+    onPosition!(const Duration(milliseconds: 250));
+    await finished.future;
+    cancellation.check();
+    throw StateError('La prueba debe cancelar la exportación.');
+  }
+}
+
 const _source = (
   codec: 'pcm_s16le',
   container: 'wav',
@@ -107,6 +216,19 @@ Future<ExportController> _job(
   _Commands commands,
   ExportDestination destination,
 ) async {
+  final track = await _track();
+  final controller = ExportController(
+    track: track,
+    range: const AudioRange(Duration(seconds: 1), Duration(seconds: 2)),
+    audio: FfmpegAudio(commands),
+    destination: destination,
+  );
+  addTearDown(controller.dispose);
+  await controller.loadFormats();
+  return controller;
+}
+
+Future<ImportedTrack> _track() async {
   final work = await Directory.systemTemp.createTemp('spincut-export-test-');
   final directory = await Directory('${work.path}/track').create();
   final track = ImportedTrack(
@@ -117,19 +239,11 @@ Future<ExportController> _job(
     info: _source,
     usesPlaybackCopy: false,
   );
-  final controller = ExportController(
-    track: track,
-    range: const AudioRange(Duration(seconds: 1), Duration(seconds: 2)),
-    audio: FfmpegAudio(commands),
-    destination: destination,
-  );
   addTearDown(() async {
-    controller.dispose();
     await track.close();
     if (await work.exists()) await work.delete(recursive: true);
   });
-  await controller.loadFormats();
-  return controller;
+  return track;
 }
 
 class _Commands implements AudioCommands {

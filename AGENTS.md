@@ -259,3 +259,33 @@ Esperar autorización del usuario antes de continuar.
 - No bloquear la interfaz durante el procesamiento.
 - Manejar correctamente errores y cancelaciones.
 - Validar la precisión temporal mediante archivos de prueba conocidos, considerando las particularidades de los formatos comprimidos.
+
+## Mantenimiento y evolución del producto
+
+Las fases 00 a 09 han sido implementadas.
+
+El proyecto se encuentra en una etapa de mantenimiento,
+evolución y mejora continua.
+
+Para nuevos requerimientos:
+
+- Utilizar la skill flutter-audio-engineer.
+- Utilizar /feature para nuevas funcionalidades.
+- Utilizar /fix para analizar errores.
+- Utilizar /ui para mejoras visuales.
+- Utilizar /review para revisiones de calidad.
+- Utilizar /implement para cambios aprobados.
+
+No repetir las fases iniciales de desarrollo.
+
+Antes de cada modificación, analizar el impacto sobre
+las funcionalidades existentes.
+
+Mantener la compatibilidad con Android e iOS.
+
+Registrar los cambios relevantes en docs/CHANGELOG.md.
+
+No modificar la versión de Flutter, Dart o las dependencias
+sin una justificación técnica.
+
+No realizar commits, push ni publicaciones automáticamente.

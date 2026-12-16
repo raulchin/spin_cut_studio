@@ -1,14 +1,19 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../audio_engine/audio_engine.dart';
 import '../../audio_engine/track_player.dart';
 import '../../audio_engine/waveform/waveform_cache.dart';
 import '../../core/l10n/generated/app_localizations.dart';
+import '../../core/theme/studio_theme.dart';
+import '../application/beat_grid.dart';
+import 'beat_grid_painter.dart';
 import 'selection_overlay.dart';
 import 'timeline_painter.dart';
+import 'waveform_overview.dart';
 import 'waveform_viewport.dart';
 
 typedef _ViewRequest = ({
@@ -28,6 +33,12 @@ class WaveformTimeline extends StatefulWidget {
     required this.selection,
     this.positionOffset = Duration.zero,
     this.moveMarker,
+    this.editMarker,
+    this.splits = const [],
+    this.compact = false,
+    this.beatGrid,
+    this.snapEnabled = false,
+    this.toggleSnap,
   });
 
   final WaveformCache cache;
@@ -37,6 +48,12 @@ class WaveformTimeline extends StatefulWidget {
   final AudioRange selection;
   final Duration positionOffset;
   final void Function(bool start, Duration position)? moveMarker;
+  final VoidCallback? editMarker;
+  final List<Duration> splits;
+  final bool compact;
+  final BeatGrid? beatGrid;
+  final bool snapEnabled;
+  final VoidCallback? toggleSnap;
 
   @override
   State<WaveformTimeline> createState() => _WaveformTimelineState();
@@ -72,7 +89,7 @@ class _WaveformTimelineState extends State<WaveformTimeline> {
         scale: 1,
       );
       _request((cache: cache, start: view.start, end: view.end, width: width));
-      return _timeline(context, view, total, width);
+      return _timeline(context, view, total, width, constraints.maxHeight);
     },
   );
 
@@ -81,32 +98,26 @@ class _WaveformTimelineState extends State<WaveformTimeline> {
     WaveformViewport view,
     double total,
     double width,
+    double availableHeight,
   ) {
     final strings = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
-    final height =
-        TimelinePainter.rulerHeight + math.max(112, widget.cache.channels * 42);
+    final chrome =
+        TimelinePainter.rulerHeight + TimelinePainter.markerBandHeight;
+    const minimumWaveformHeight = 8.0;
+    final height = widget.compact && availableHeight.isFinite
+        ? math.max(chrome + minimumWaveformHeight, availableHeight - 48)
+        : chrome + math.max(168, widget.cache.channels * 42);
+    final gap = MediaQuery.orientationOf(context) == Orientation.landscape
+        ? (height - chrome - minimumWaveformHeight).clamp(
+            0.0,
+            StudioLayout.small,
+          )
+        : 0.0;
+    final waveformTop = TimelinePainter.rulerHeight + gap;
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            IconButton(
-              tooltip: strings.waveformZoomOut,
-              onPressed: view.length < total
-                  ? () => _zoom(view, total, width, .5)
-                  : null,
-              icon: const Icon(Icons.zoom_out),
-            ),
-            IconButton(
-              tooltip: strings.waveformZoomIn,
-              onPressed: view.length > WaveformViewport.minimum(total, width)
-                  ? () => _zoom(view, total, width, 2)
-                  : null,
-              icon: const Icon(Icons.zoom_in),
-            ),
-          ],
-        ),
         Semantics(
           label: strings.waveformTitle,
           child: GestureDetector(
@@ -140,46 +151,173 @@ class _WaveformTimelineState extends State<WaveformTimeline> {
                             ? _slice
                             : null,
                         colors,
+                        selection: widget.selection,
+                        waveformTop: waveformTop,
+                        textScaler: MediaQuery.textScalerOf(context)
+                            .clamp(maxScaleFactor: 1.8),
                       ),
                     ),
                   ),
+                  if (widget.beatGrid case final grid?)
+                    IgnorePointer(
+                      child: CustomPaint(
+                        painter: BeatGridPainter(
+                          grid,
+                          view,
+                          widget.cache.sampleRate,
+                          waveformTop,
+                          colors.secondary,
+                        ),
+                      ),
+                    ),
                   CutSelectionOverlay(
                     range: widget.selection,
                     view: view,
                     sampleRate: widget.cache.sampleRate,
                     width: width,
                     move: widget.moveMarker,
+                    edit: widget.editMarker,
+                    waveformTop: waveformTop,
                   ),
-                  _cursor(view, colors.onSurface),
+                  if (widget.splits.isNotEmpty)
+                    IgnorePointer(
+                      child: CustomPaint(
+                        painter: SplitPainter(
+                          view,
+                          widget.splits,
+                          widget.cache.sampleRate,
+                          colors.secondary,
+                          waveformTop: waveformTop,
+                        ),
+                      ),
+                    ),
+                  _cursor(view, colors.onSurface, waveformTop),
                 ],
               ),
             ),
           ),
         ),
+        _navigation(context, view, total, width),
       ],
     );
   }
 
-  Widget _cursor(WaveformViewport view, Color color) => StreamBuilder<Duration>(
-    key: ObjectKey(widget.player),
-    stream: widget.player.positions,
-    initialData: widget.player.position,
-    builder: (context, snapshot) {
-      final time =
-          widget.positionOffset + (snapshot.data ?? widget.player.position);
-      final frame =
-          time.inMicroseconds *
-          widget.cache.sampleRate /
-          Duration.microsecondsPerSecond;
-      return IgnorePointer(
-        child: RepaintBoundary(
-          child: CustomPaint(
-            painter: PlayheadPainter((frame - view.start) / view.length, color),
+  Widget _navigation(
+    BuildContext context,
+    WaveformViewport view,
+    double total,
+    double width,
+  ) {
+    final overview = WaveformOverview(
+      cache: widget.cache,
+      view: view,
+      total: total,
+      selection: widget.selection,
+      centerOn: (middle) {
+        final start = (middle - view.length / 2).clamp(
+          0.0,
+          total - view.length,
+        );
+        setState(() => _view = WaveformViewport(start, view.length));
+      },
+    );
+    final zoom = _zoomControls(context, view, total, width);
+    final zoomWidth = widget.compact
+        ? math.min(width, (width * .44).clamp(272.0, 328.0))
+        : width;
+    return Flex(
+      direction: widget.compact ? Axis.horizontal : Axis.vertical,
+      children: [
+        SizedBox(
+          width: widget.compact ? width - zoomWidth : width,
+          child: overview,
+        ),
+        SizedBox(width: zoomWidth, child: zoom),
+      ],
+    );
+  }
+
+  Widget _zoomControls(
+    BuildContext context,
+    WaveformViewport view,
+    double total,
+    double width,
+  ) {
+    final strings = AppLocalizations.of(context);
+    final percent = NumberFormat.percentPattern(
+      Localizations.localeOf(context).toLanguageTag(),
+    ).format(total / view.length);
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: WrapAlignment.center,
+      children: [
+        IconButton(
+          tooltip: strings.waveformZoomOut,
+          onPressed: view.length < total
+              ? () => _zoom(view, total, width, .5)
+              : null,
+          icon: const Icon(Icons.zoom_out),
+        ),
+        Semantics(
+          label: strings.waveformZoomValue(percent),
+          excludeSemantics: true,
+          child: Text(
+            percent,
+            style: const TextStyle(fontFamily: StudioTheme.timeFontFamily),
           ),
         ),
+        IconButton(
+          tooltip: strings.waveformZoomIn,
+          onPressed: view.length > WaveformViewport.minimum(total, width)
+              ? () => _zoom(view, total, width, 2)
+              : null,
+          icon: const Icon(Icons.zoom_in),
+        ),
+        IconButton(
+          tooltip: strings.waveformFit,
+          onPressed: view.length < total
+              ? () => setState(() => _view = null)
+              : null,
+          icon: const Icon(Icons.fit_screen_outlined),
+        ),
+        if (widget.toggleSnap != null)
+          IconButton(
+            tooltip: widget.snapEnabled
+                ? strings.beatSnapOn
+                : strings.beatSnapOff,
+            isSelected: widget.snapEnabled,
+            onPressed: widget.toggleSnap,
+            icon: const MagnetIcon(),
+          ),
+      ],
+    );
+  }
+
+  Widget _cursor(WaveformViewport view, Color color, double waveformTop) =>
+      StreamBuilder<Duration>(
+        key: ObjectKey(widget.player),
+        stream: widget.player.positions,
+        initialData: widget.player.position,
+        builder: (context, snapshot) {
+          final time =
+              widget.positionOffset + (snapshot.data ?? widget.player.position);
+          final frame =
+              time.inMicroseconds *
+              widget.cache.sampleRate /
+              Duration.microsecondsPerSecond;
+          return IgnorePointer(
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: PlayheadPainter(
+                  (frame - view.start) / view.length,
+                  color,
+                  waveformTop: waveformTop,
+                ),
+              ),
+            ),
+          );
+        },
       );
-    },
-  );
 
   void _seek(WaveformViewport view, double width, double x) => widget.seek(
     Duration(

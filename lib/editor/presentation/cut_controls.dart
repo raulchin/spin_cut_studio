@@ -1,103 +1,179 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../audio_engine/track_player.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/theme/studio_theme.dart';
 import '../application/cut_controller.dart';
+import '../application/beat_grid.dart';
+import 'editor_time.dart';
 
 class CutControls extends StatelessWidget {
-  const CutControls({super.key, required this.cut});
+  const CutControls({
+    super.key,
+    required this.cut,
+    this.enabled = true,
+    this.compact = false,
+    this.beatGrid,
+  });
 
   final CutController cut;
+  final bool enabled;
+  final bool compact;
+  final BeatGrid? beatGrid;
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final range = cut.range;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(StudioLayout.medium),
-        child: Column(
-          spacing: StudioLayout.small,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              strings.cutTitle,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            Text(
-              strings.cutTimes(
-                _time(range.start),
-                _time(range.end),
-                _time(range.end - range.start),
-              ),
-              style: const TextStyle(fontFamily: StudioTheme.timeFontFamily),
-            ),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                onPressed: cut.editable ? () => _editTimes(context) : null,
-                icon: const Icon(Icons.edit_outlined),
-                label: Text(strings.cutEditTimes),
-              ),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(strings.cutLoop),
-              value: cut.loop,
-              onChanged: cut.busy ? null : cut.setLoop,
-            ),
-            if (cut.failed)
-              Semantics(liveRegion: true, child: Text(strings.cutFailure)),
-            if (cut.rendering) ...[
-              const LinearProgressIndicator(),
-              Text(strings.cutPreparing),
-              OutlinedButton(
-                onPressed: cut.cancel,
-                child: Text(strings.cutCancel),
-              ),
-            ] else if (cut.preview case final player?)
-              _previewControls(strings, player)
-            else
-              FilledButton.icon(
-                onPressed: cut.busy ? null : cut.listen,
-                icon: const Icon(Icons.content_cut),
-                label: Text(strings.cutListen),
-              ),
-          ],
+    if (compact) {
+      return Row(
+        spacing: 4,
+        children: [
+          Expanded(child: _timeButton(context, strings.cutStart, range.start)),
+          Expanded(child: _timeButton(context, strings.cutEnd, range.end)),
+          Expanded(child: _duration(context, strings, range.end - range.start)),
+        ],
+      );
+    }
+    return Column(
+      spacing: StudioLayout.small,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _bounds(context, strings),
+        _duration(context, strings, range.end - range.start),
+        if (cut.preview != null) ...[
+          Semantics(liveRegion: true, child: Text(strings.cutReady)),
+          TextButton.icon(
+            onPressed: cut.busy ? null : cut.backToTrack,
+            icon: const Icon(Icons.keyboard_return),
+            label: Text(strings.cutBack),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _bounds(BuildContext context, AppLocalizations strings) {
+    final start = _timeButton(context, strings.cutStart, cut.range.start);
+    final end = _timeButton(context, strings.cutEnd, cut.range.end);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final length = editorTime(cut.range.end).length;
+        final minimum = MediaQuery.textScalerOf(context).scale(length * 9 + 48);
+        return constraints.maxWidth < minimum * 2 + StudioLayout.small
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: StudioLayout.small,
+                children: [start, end],
+              )
+            : Row(
+                spacing: StudioLayout.small,
+                children: [
+                  Expanded(child: start),
+                  Expanded(child: end),
+                ],
+              );
+      },
+    );
+  }
+
+  Widget _timeButton(BuildContext context, String label, Duration time) {
+    final theme = Theme.of(context);
+    return OutlinedButton(
+      onPressed: enabled && cut.editable
+          ? () => showTimeEditor(context, cut)
+          : null,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: theme.colorScheme.surfaceContainer,
+        minimumSize: const Size(0, 48),
+        padding: EdgeInsets.all(compact ? 2 : StudioLayout.small),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(StudioLayout.small),
         ),
+      ),
+      child: Column(
+        spacing: 2,
+        children: [
+          Text(label, textAlign: TextAlign.center),
+          Text(
+            editorTime(time),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: StudioTheme.timeFontFamily,
+              fontSize: compact ? 11 : null,
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _previewControls(AppLocalizations strings, FragmentPlayer player) =>
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(strings.cutReady),
-          StreamBuilder<TrackPlayback>(
-            stream: player.playbackChanges,
-            initialData: player.playback,
-            builder: (context, snapshot) {
-              final playing = snapshot.data?.playing ?? false;
-              return FilledButton.icon(
-                onPressed: cut.busy ? null : cut.togglePlayback,
-                icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-                label: Text(playing ? strings.cutPause : strings.cutPlay),
-              );
-            },
-          ),
-          TextButton(
-            onPressed: cut.busy ? null : cut.backToTrack,
-            child: Text(strings.cutBack),
-          ),
-        ],
-      );
+  Widget _duration(
+    BuildContext context,
+    AppLocalizations strings,
+    Duration time,
+  ) {
+    final beats = beatGrid?.count(cut.range);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final beatLabel = beats == null
+        ? (beatGrid == null ? null : strings.beatCountUnknown)
+        : strings.beatCount(NumberFormat('0.##', locale).format(beats));
+    return compact
+        ? Card(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    beatLabel ?? strings.audioDurationLabel,
+                    textAlign: TextAlign.center,
+                  ),
+                  Text(
+                    editorTime(time),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.tertiary,
+                      fontFamily: StudioTheme.timeFontFamily,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        : Card(
+            child: Padding(
+              padding: const EdgeInsets.all(StudioLayout.small),
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: StudioLayout.small,
+                  children: [
+                    Text(strings.cutDuration),
+                    if (beatLabel != null) Text(beatLabel),
+                    Text(
+                      editorTime(time),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.tertiary,
+                        fontFamily: StudioTheme.timeFontFamily,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+  }
 
-  Future<void> _editTimes(BuildContext context) => showDialog<void>(
-    context: context,
-    builder: (context) => _CutTimeDialog(cut: cut),
-  );
+  static Future<void> showTimeEditor(BuildContext context, CutController cut) =>
+      showDialog<void>(
+        context: context,
+        builder: (context) => _CutTimeDialog(cut: cut),
+      );
 }
 
 class _CutTimeDialog extends StatefulWidget {
@@ -188,16 +264,4 @@ class _CutTimeDialogState extends State<_CutTimeDialog> {
         ? value
         : null;
   }
-}
-
-String _time(Duration duration) {
-  final hours = duration.inHours;
-  final minutes = (duration.inMinutes % 60).toString().padLeft(2, '0');
-  final seconds = (duration.inSeconds % 60).toString().padLeft(2, '0');
-  final milliseconds = (duration.inMilliseconds % 1000).toString().padLeft(
-    3,
-    '0',
-  );
-  final prefix = hours > 0 ? '$hours:' : '';
-  return '$prefix$minutes:$seconds.$milliseconds';
 }

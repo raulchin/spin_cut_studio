@@ -1,5 +1,298 @@
 # SpinCut Studio — Progreso
 
+## Mantenimiento: cuadrícula rítmica
+
+- Beat Grid, Snap to Beat y bucles rítmicos integrados en el editor.
+  El panel **BPM** analiza o calibra el mapa; el imán se mantiene junto al zoom.
+  Los tamaños de bucle preparan la selección y activan la repetición;
+  **Recortar y escuchar** inicia la preescucha del fragmento.
+- Pruebas con señales anotadas sintéticas cubren el origen desplazado,
+  acentos de compás, ataques secundarios, silencio y un cambio de 120 a
+  100 BPM. El error mediano en el caso estable quedó dentro de 25 ms.
+- En Linux, el analizador compilado procesó una hora de PCM sintético en
+  15,9 s, con un máximo de 72,3 MB de RSS del proceso. Recuperó los 7200
+  pulsos de 120 BPM y situó el primero a 330 ms (referencia: 337 ms).
+  La medición no incluye decodificación ni representa rendimiento móvil.
+- En escritorio, al codificar y decodificar 18 s de la misma señal a MP3 y
+  AAC/M4A, se recuperaron los 36 pulsos de ambos formatos con la misma fase
+  estimada de 330 ms.
+- `flutter analyze` sin incidencias y 37 pruebas de Flutter aprobadas,
+  incluidas las cinco resoluciones de ajuste, los cuatro tamaños de bucle
+  y la limpieza tras cancelar la decodificación.
+- Dos casos específicos aprobados en Android 14: análisis y reutilización
+  de caché de una pista de 105 s, y recorrido del editor con ambos
+  marcadores, zoom, visibilidad independiente, calibración y bucle.
+  El WAV del bucle coincidió muestra por muestra con el original.
+- También se aprobaron los cuatro casos Android de regresión de onda,
+  navegación y exportación (fases 03 y 05). El APK normal de depuración
+  para x86_64 compiló correctamente.
+- Pendiente: calidad de detección sobre canciones anotadas y validación en
+  iPhone/iPad. La detección de compás es conservadora; el ajuste manual
+  genera una cuadrícula de tempo fijo.
+
+## Mantenimiento: editor horizontal
+
+- Separación interior de hasta 8 px lógicos entre la regla de tiempo y la
+  onda en horizontal. Se reduce si la altura es escasa; el lienzo mantiene
+  su tamaño y la onda, la selección y el cursor comparten el borde superior.
+- Validación del espaciado: `flutter analyze` sin incidencias, 31 pruebas de
+  Flutter y 2 casos de `phase03_test.dart` aprobados en Android 14. En la
+  prueba adicional de fase 04, el bucle agotó la espera de 8 s; pasó al
+  ampliar la espera a 20 s en una copia temporal.
+
+- El Editor solicita ambos sentidos de orientación horizontal mientras es
+  la página activa. Los diálogos conservan la preferencia; al abrir
+  Exportación o salir, el sistema vuelve a decidir la orientación.
+- La onda usa el ancho de la zona segura y el minimapa comparte su ventana
+  temporal. Inicio y fin del transporte corresponden a la selección;
+  guardar, exportar, deshacer y rehacer están en la barra superior.
+- `dart format .` completado, `flutter analyze` sin incidencias y 31 pruebas
+  de Flutter aprobadas. La prueba de navegación cubre diálogos, exportación,
+  retorno al editor y salida durante una solicitud de orientación pendiente.
+- Nueve casos de integración aprobados en Android 14 (fases 03 a 07).
+  Se comprobaron la vista horizontal de 640 × 360 px lógicos, el retorno
+  de Exportación con el mismo reproductor y selección, los saltos a los
+  límites y la navegación táctil y semántica por el minimapa sobre un FLAC
+  de una hora. El APK normal se compiló e instaló en el emulador.
+- En el emulador se usaron los dos sentidos horizontales. Se comprobó la
+  restauración de la orientación del sistema en Exportación y Biblioteca.
+  El caso de bucle pendiente se reprodujo con éxito: tras activarlo durante
+  la escucha, el reloj pasó de 23,153 s a 4,314 s sin pausar.
+- Android 16 en pantallas grandes e iPad con multitarea pueden ignorar la
+  solicitud. La composición responde a las dimensiones efectivas; falta
+  verificarlo en hardware Apple.
+
+## Mantenimiento: revisión visual y accesibilidad, etapa 4
+
+- Se contrastaron Biblioteca, Editor y Exportación con la referencia.
+  Se mantienen la pista activa y las rutas de Proyectos y Ajustes; la
+  navegación y los controles corresponden a funciones de la aplicación.
+- En Android 14, a 320 px lógicos y texto al 200 %, se detectaron etiquetas
+  recortadas en la barra y nombres accesibles duplicados. Las herramientas
+  toman ahora el ancho de su texto y conservan una sola etiqueta accionable.
+  Los marcadores permiten abrir directamente la edición de tiempos.
+- El contraste calculado del texto blanco sobre el degradado de acción
+  es de al menos 5,87:1. El tramo violeta más tenue de la onda pasó de
+  2,70:1 a 3,31:1 sobre el panel.
+- `dart format .`, `flutter analyze` y `flutter test`: sin incidencias;
+  30 pruebas aprobadas con FFmpeg de escritorio. Se verificaron etiquetas
+  accionables y áreas táctiles de Biblioteca y las etiquetas de Exportación
+  con las comprobaciones de accesibilidad de Flutter.
+- En Android 14 se compararon las tres pantallas en vertical y horizontal,
+  se usó un nombre largo y se recorrió la barra de herramientas al 200 %.
+  Las pruebas nativas de las fases 03, 04, 05 y 08 aprobaron nueve casos
+  entre sus ejecuciones. La comprobación de bucle aprobada lo activa antes
+  de iniciar la escucha; el intento de verificarlo tras buscar cerca del
+  final en una escucha ya iniciada agotó su espera en el emulador.
+- El Editor hizo zoom, desplazamiento y búsqueda sobre un FLAC de una
+  hora. En el emulador, la extracción de esa onda dio el primer avance en
+  96 ms y terminó en 2.448 ms; no es una medición de FPS ni de otros equipos.
+- No se probó el habla de TalkBack: el emulador solo incluye el servicio
+  del menú de accesibilidad. iOS y VoiceOver requieren un entorno Apple.
+
+## Mantenimiento: rediseño visual, etapa 3
+
+- La pantalla de Exportación distingue la pista completa de la selección,
+  ofrece tarjetas de formatos detectados y reúne canales y frecuencia en
+  un panel desplegable. La miniatura del recorte solo usa picos de una
+  caché completa que ya tenía el Editor.
+- La pantalla presenta el progreso calculado por el controlador y el
+  resultado tras la verificación. Sigue disponible el último archivo
+  válido si una exportación posterior falla o se cancela.
+- `dart format .`: completado; `flutter analyze`: sin incidencias;
+  `flutter test`: 30 pruebas aprobadas con FFmpeg de escritorio.
+- Las fases de integración 05 y 07 aprobaron cuatro casos en Android 14:
+  los seis formatos detectados, exportación de pista completa y recorte,
+  y exportación de una edición reabierta desde Proyectos.
+- En Android se revisó la pantalla en vertical y horizontal, se guardó un
+  WAV con el selector nativo y se abrió el menú del sistema para
+  compartirlo. El WAV guardado duró 15,202 s, como indicaba la pantalla;
+  el SHA-256 del original no cambió. También se guardó un FLAC y se
+  comprobó que la confirmación se muestra en la tarjeta. iOS queda pendiente.
+
+## Mantenimiento: rediseño visual, etapa 2
+
+- Onda por canal con selección turquesa, marcadores verdes independientes,
+  cursor separado y líneas de división discontinuas. El indicador de zoom
+  y el ajuste a pista completa usan la misma ventana que los gestos.
+- Tarjetas de inicio, fin y duración; transporte para la pista y el fragmento;
+  barra fija con herramientas, estados y cancelación. En anchura suficiente,
+  el transporte y los tiempos quedan al lado de la onda.
+- `dart format .` y `flutter analyze` completados; la suite de escritorio
+  con FFmpeg aprobó sus 29 pruebas.
+- Las pruebas de integración de las fases 03, 04, 06 y 07 aprobaron siete
+  casos en Android 14. Cubrieron zoom, desplazamiento y rotación, arrastre de
+  marcadores próximos, escucha y búsqueda dentro del fragmento, guardado,
+  reapertura y exportación de proyectos editados. Los recortes WAV
+  conservaron la precisión respecto del PCM de referencia.
+- El APK de depuración x86_64 se probó con un WAV estéreo importado desde
+  Descargas. Se revisaron la onda y la selección en ambas orientaciones;
+  el documento conservó su SHA-256. iOS sigue pendiente de validación.
+
+## Mantenimiento: rediseño visual, etapa 1
+
+- Biblioteca concentra la importación en un botón de ancho completo y reúne
+  los controles de escucha y los metadatos en la ficha de pista activa.
+- `dart format .` completado; `flutter analyze`, sin incidencias;
+  `flutter test`, 29 pruebas aprobadas con FFmpeg de escritorio. La prueba
+  de Biblioteca cubre importación, búsqueda, reproducción, pausa, detalles,
+  sustitución cancelada o fallida y rotación con texto ampliado.
+- APK de depuración x86_64 compilada. En un emulador Android 14 se revisaron
+  ambas vistas de Biblioteca y se importó un WAV real desde Descargas con el
+  selector del sistema. Se comprobó la búsqueda, la reproducción y el SHA-256
+  del documento original.
+- `flutter test integration_test/phase02_test.dart -d emulator-5554`:
+  2 pruebas aprobadas con el reproductor y la decodificación nativos.
+- La revisión visual en iOS queda pendiente.
+
+## Fase 09: preparación de publicación
+
+- Android usa una configuración de firma `release` externa al repositorio.
+  Si faltan credenciales, Gradle falla con un mensaje explícito. Se conservan
+  los identificadores, versiones mínimas y dependencias de ambas plataformas.
+- Se sustituyeron los iconos de plantilla en Android e iOS y se preparó el
+  icono de 512 px para Play. Runner incluye un manifiesto de privacidad
+  propio y declara la localización española. El resumen de privacidad está
+  disponible sin conexión en **Ajustes → Privacidad**.
+- [RELEASE.md](RELEASE.md) contiene la ficha inicial, los pasos de firma,
+  la matriz de revisión y el inventario nativo. [PRIVACY.md](PRIVACY.md)
+  contiene el texto para alojar con el contacto oficial.
+
+### Comprobaciones
+
+- `dart format .`: 70 archivos, sin cambios; `flutter analyze`: sin
+  incidencias; `flutter test`: **29 pruebas aprobadas** con FFmpeg de
+  escritorio. La prueba de Ajustes cubre privacidad y licencias con
+  texto ampliado.
+- Android rechazó `release` sin credenciales. Con una clave temporal se
+  generó `build/app/outputs/bundle/release/app-release.aab`; se verificaron
+  criptográficamente sus 138 entradas firmadas y `bundletool validate`
+  pasó. El manifiesto declara API mínima 24, destino 36 y carece de permiso
+  `INTERNET`. El AAB declara `PAGE_ALIGNMENT_16K`. Todas las bibliotecas
+  de arm64 y x86_64 tienen segmentos `LOAD` alineados a 16 KiB o más.
+  El APK universal generado pasó `zipalign -c -P 16 -v 4` y `apksigner verify`.
+- En un emulador Android 15 x86_64 con `PAGE_SIZE=16384` y en modo avión,
+  el APK de distribución de prueba importó un WAV de Descargas, mostró
+  su onda, guardó un proyecto y lo reabrió tras cerrar el proceso.
+  Generó y verificó MP3 y WAV; el SHA-256 del WAV original no cambió.
+  Se abrió también el resumen de privacidad.
+- Los tamaños y el color RGB de los iconos iOS, los plist y las referencias
+  del manifiesto de privacidad se comprobaron de forma estática en Linux.
+  No se compiló ni firmó el IPA.
+
+### Pendiente antes de distribuir
+
+- Repetir la firma con credenciales oficiales, validar en dispositivos
+  físicos y revisar los artefactos finales con Play Console y Xcode.
+- Incorporar a la entrega los avisos nativos (se verificaron 29 archivos
+  `LICENSES/` del AAR, que no se incluyen automáticamente en el AAB), las
+  fuentes correspondientes y la forma de sustitución o reenlace por canal.
+- Publicar la política de privacidad con el contacto oficial, completar
+  material gráfico, declaraciones y formularios, y pasar la revisión de
+  las tiendas. No se ha enviado ninguna compilación.
+
+## Fase 08: optimización, seguridad y pruebas
+
+- Los recortes de WAV PCM lineal largos leen una ventana de entrada
+  acotada; los límites siguen siendo exactos por muestra. Las ondas
+  reutilizan un búfer PCM por isolate. El decodificador de ondas sigue
+  usando segmentos temporales y su máximo en disco depende del desfase
+  respecto al consumidor.
+- Al ocultarse la app, los reproductores conservan la posición y se
+  suspenden. El usuario decide cuándo volver a reproducir. Al arrancar
+  se aíslan y limpian los temporales propios abandonados, incluidos
+  borradores de proyecto. Se respetan enlaces, cachés ajenos y proyectos
+  publicados. Las carpetas `export-*` de versiones previas tenían un
+  nombre genérico y se dejan bajo la política de caché del sistema.
+- Los proyectos se excluyen de las copias automáticas en Android y se
+  marcan como excluidos en iOS. Los documentos exportados conservan
+  las reglas del sistema y del destino elegido. Queda por probar iOS y
+  medir con dispositivos físicos.
+
+### Dependencias
+
+- `dart pub outdated --show-all --json` y la API de avisos de Pub:
+  **86 paquetes publicados** contrastados con `pubspec.lock`. No se
+  encontraron avisos asociados a las versiones fijadas ni paquetes
+  retirados o descontinuados en el informe de Pub. `material_ui` y
+  `cupertino_icons` ofrecían versiones más nuevas. Se mantuvieron las
+  versiones actuales; no se añadieron dependencias ni permisos.
+- En Android, el AAR `com.antonkarpenko:ffmpeg-kit-audio:2.3.0` conserva
+  el SHA-256 documentado en la fase 00. `libavutil.so` declara FFmpeg
+  `n8.1.3`; el mensaje de carga `8.0.0` corresponde a FFmpegKit. El
+  manifiesto SwiftPM de iOS fija `8.1.3-audio`. FFmpeg publica
+  [8.1.4](https://ffmpeg.org/download.html); la revisión de
+  [seguridad nativa](https://ffmpeg.org/security.html) se mantiene
+  separada de la de Pub. El AAR posterior disponible era beta y el
+  paquete Dart mantenido no ofrecía aún una actualización estable.
+
+### Comprobaciones de fase 08
+
+- `dart format .`: completado. `flutter analyze`: sin incidencias.
+  `flutter test`: **29 pruebas aprobadas**, con FFmpeg de escritorio.
+  La prueba nueva comprueba que la recuperación conserva archivos y
+  directorios ajenos, proyectos publicados y enlaces simbólicos.
+- **3 pruebas de integración de fase 08** y **3 de regresión de las
+  fases 06–07** aprobadas en Android 14 x86_64 en modo avión.
+- Medición puntual en el emulador: un recorte tardío de un WAV estéreo
+  de 10 min a 48 kHz (115 200 078 bytes) pasó de **325 a 163 ms**,
+  incluida la verificación de salida. Los dos WAV obtenidos fueron
+  idénticos byte a byte. El FLAC estéreo de 1 h a 8 kHz dio su primer
+  avance de onda a los **46 ms**, acabó en **1,45 s** y dejó **4,80 MB**
+  de picos tras cancelar y volver a generar. Las cifras no representan
+  picos de memoria ni una medición en teléfonos físicos.
+- Se compiló el APK de depuración para `android-x64`. En su arranque
+  en modo avión, retiró temporales conocidos sin alterar un proyecto
+  publicado ni un caché ajeno. Se inspeccionaron las reglas de copia y
+  transferencia de proyectos incluidas en el APK.
+
+Para reproducir las pruebas, usa `flutter test` y
+`flutter test integration_test/phase08_test.dart -d <dispositivo>`.
+
+## Fase 07: herramientas avanzadas
+
+- El Editor aplica fades a la selección, permite dividir en el cursor,
+  elegir los segmentos resultantes, eliminar un intervalo y normalizar la
+  pista a −1 dBFS de pico. **Deshacer** y **Rehacer** cambian de versión
+  durante la sesión, sin sobrescribir el original.
+- **Detectar BPM** analiza los primeros 90 segundos; el resultado es una
+  estimación entre 60 y 200 BPM. Puede quedar indeterminado en silencio,
+  sin pulso claro o verse afectado por un tempo variable.
+- **Mezclar pistas** permite definir el nivel y el desplazamiento de hasta
+  siete pistas adicionales, con salida estéreo y margen contra
+  saturación. El editor aplica el resultado como una operación
+  reversible; no conserva las pistas independientes tras renderizar.
+- El proyecto guarda el resultado activo y las divisiones con un
+  manifiesto compatible con los proyectos de la fase 06; el historial
+  de deshacer dura hasta que se cierra el Editor. Las versiones son WAV
+  de 24 bits y consumen espacio proporcional a su duración. Se reutilizan
+  las dependencias y permisos existentes. Falta verificar el flujo en
+  iPhone y medirlo con grabaciones largas y mezclas grandes.
+
+Para probar: `flutter run`, importar una pista y abrir **Editor de audio →
+Herramientas avanzadas**. Usar la selección o el cursor según la operación.
+Para volver a trabajar con un resultado después de salir, pulsar **Guardar
+proyecto** y reabrirlo desde **Proyectos**. Las optimizaciones se
+documentan en la fase 08.
+
+### Comprobaciones de fase 07
+
+- `dart format .`: completado. `flutter analyze`: sin incidencias.
+- `flutter test`: **28 pruebas aprobadas**, con FFmpeg de escritorio.
+  Las nuevas verifican pulsos de 120 BPM y silencio, y el guardado,
+  sustitución y retirada de un render conservando el origen.
+- `flutter test integration_test/phase07_test.dart -d emulator-5554`:
+  **2 pruebas aprobadas** en Android 14 x86_64 en modo avión. Se
+  comprobaron la señal fuera de los fades, el empalme, el pico de
+  −1 dBFS, la mezcla con desplazamiento y un pulso de 120 BPM. Desde el
+  Editor se dividió, eliminó, deshizo y rehízo, se mezclaron pistas y se
+  exportó un tramo que solo existía en el proyecto editado reabierto.
+  El WAV original quedó intacto.
+- La prueba de regresión `integration_test/phase06_test.dart` pasó en
+  Android 14 en modo avión, incluida la reapertura tras vaciar el caché.
+- `flutter build apk --debug --no-pub --target-platform android-x64`
+  compiló el APK de depuración de la aplicación.
+
 ## Fase 06: persistencia e historial de proyectos
 
 - **Guardar proyecto** guarda una copia privada del audio de origen,
@@ -23,7 +316,8 @@
 
 Para probar: `flutter run`, importar audio, abrir el Editor, ajustar la
 selección y pulsar **Guardar proyecto**. Cerrar y volver a abrir la app,
-ir a **Proyectos** y tocar la entrada. La fase 07 no se ha iniciado.
+ir a **Proyectos** y tocar la entrada. Las herramientas avanzadas se
+documentan en la fase 07.
 
 ### Comprobaciones de fase 06
 
